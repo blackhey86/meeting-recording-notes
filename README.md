@@ -113,14 +113,6 @@ issues = validate_markdown(
 
 Public exports also include chunk-resume helpers, quote location, evidence-card validation, and independent-review validation. For backward compatibility, omitting `required_tags` and `allowed_sources` retains the legacy Python validation profile. Generic integrations should pass their profile explicitly: `required_tags=()` disables required-tag restrictions and `allowed_sources=None` disables source restrictions.
 
-## Meeting-name and filename consistency
-
-Under `require_frontmatter`, frontmatter may contain only `title`, `date`, `tags`, `source`, and `source_url`, each once; duplicate keys report `duplicate_frontmatter_field`, and incomplete lines or unknown keys fail closed. Metadata `meeting_name` is the single source for the meeting name; if a compatibility `title` metadata field is also supplied, the two must be identical. Name precedence is: a user-provided name, then a concrete formal recording subject matching the content, then a concise summary of the complete transcript. Never adopt an empty subject, a bare date, or a generic label such as “recording file”; judge the meeting's nature from its actual content.
-
-The frontmatter `title`, the single body level-1 heading, the `议题` line inside the single `## 会议信息` section, and the filename with the `YYYY-MM-DD ` date prefix and `.md` extension removed must match verbatim. Save the note as `YYYY-MM-DD meeting_name.md`. Leading or trailing whitespace and any Unicode control character in the name fail closed rather than being trimmed. In the filename, replace each filesystem-reserved character (`/\:*?"<>|`) and trailing dot with `_` character by character; any Unicode control character anywhere in the full path fails closed. Pass `file_name` to `validate_markdown` before saving. Name or structure conflicts report `meeting_name_mismatch`; metadata conflicts report `frontmatter_metadata_mismatch`.
-
-See [docs/input-contract.md](docs/input-contract.md), [docs/evidence-schema.md](docs/evidence-schema.md), and [docs/output-template.md](docs/output-template.md).
-
 ## Hermes skill entry point
 
 Use the repository-root [SKILL.md](SKILL.md) as the Hermes skill prompt. It references `docs/` and the prompts/template under `src/meeting_recording_notes/resources/`, which are also included as installed package data. The required workflow is evidence cards → programmatic verification → synthesis → independent semantic review.
