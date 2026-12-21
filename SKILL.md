@@ -1,7 +1,7 @@
 ---
 name: meeting-recording-notes
 description: "Use when turning an authorized complete meeting transcript into evidence-grounded notes with deterministic checks and independent semantic review."
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Meeting Recording Notes
@@ -90,7 +90,11 @@ Use unique normalized source segments. Synthesis may consume only returned sanit
 
 Provide the synthesis prompt, template, explicit metadata, and sanitized verified evidence only. Use the requested language and dynamic sections. Do not expose internal IDs, quotes, QA, or uncertain process details in the note. Unknown action fields display an em dash.
 
-Frontmatter values and validation vocabulary follow the operator's profile. The current required-field profile uses `title`, `date`, `tags`, `source`, and `source_url`; required tags and allowed sources are configurable.
+Frontmatter values and validation vocabulary follow the operator's profile. Under `require_frontmatter`, only `title`, `date`, `tags`, `source`, and `source_url` are allowed; each key must appear once, and duplicate keys, incomplete lines, or unknown keys fail closed. Required tags and allowed sources remain configurable.
+
+Determine the meeting name once and treat metadata `meeting_name` as the single source. If a compatibility `title` metadata field is also supplied, it must equal `meeting_name`. Name precedence is: a name explicitly provided by the user; otherwise a concrete formal recording subject matching the content; otherwise a concise summary of the complete transcript. Never adopt an empty subject, a bare date, or a generic label such as “recording file”; judge the meeting's nature from its actual content.
+
+Reuse the identical meeting name verbatim in the frontmatter `title`, the single level-1 heading, the `议题` line inside the single `## 会议信息` section, and the filename after the `YYYY-MM-DD ` date prefix and before `.md`. Save the file as `YYYY-MM-DD meeting_name.md`; the date belongs only in the filename. If the name needs shortening, update `meeting_name` once and propagate it to every position. Multi-topic meetings use one overall name and expand subtopics in body sections rather than adding a second extended name in the `议题` field. Meeting names with leading or trailing whitespace or any Unicode control character fail closed and are never silently trimmed. In filenames, replace each filesystem-reserved character (`/\:*?"<>|`) and each trailing dot with `_` character by character, without deleting characters or rewriting the name; any control character anywhere in the full path fails closed.
 
 ### 5. Run the deterministic Markdown gate
 
@@ -101,6 +105,8 @@ meeting-notes validate-markdown <RUN_DIR>/candidate.md \
 ```
 
 The generic CLI imposes no fixed tag/source vocabulary. Add repeated `--required-tag` or `--allowed-source` only when required by the integration. `[]` and exit `0` are required, but do not prove semantic quality.
+
+The Python API also accepts `file_name`. Before saving, call `validate_markdown(candidate, segments=segments, metadata=metadata, require_frontmatter=True, file_name=<TARGET_FILENAME>)` with the selected profile and require `[]`. Under `require_frontmatter` the gate enforces the strict five-key frontmatter set (reporting `duplicate_frontmatter_field` for repeated keys), the single level-1 heading, the single `会议信息` section and its `议题` line, and `meeting_name_mismatch` for name or structure conflicts. Metadata conflicts report `frontmatter_metadata_mismatch`.
 
 ### 6. Require independent semantic review
 

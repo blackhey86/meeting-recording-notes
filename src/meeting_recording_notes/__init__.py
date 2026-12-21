@@ -17,7 +17,7 @@ from .verify_notes import (
     verify_notes,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 __all__ = [
     "DEFAULT_MAX_CHARS",

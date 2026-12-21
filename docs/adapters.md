@@ -39,7 +39,7 @@ Use a reviewer that did not perform extraction or synthesis. Supply the independ
 
 A repository adapter may implement duplicate detection, user-edit preservation, links, and a destination convention selected by the operator. The core CLI writes only explicit output arguments and never scans or updates a personal note library.
 
-Before overwriting an existing note, an adapter should reread the live file and preserve user changes. Do not publish transcripts, evidence, anomaly ledgers, or review history alongside the reader-facing note unless the operator explicitly requests those process artifacts.
+When selecting a filename, an adapter should derive the meeting name once, reuse it in frontmatter `title`, the single level-1 heading, and the `议题` line of the single `## 会议信息` section, and save as `YYYY-MM-DD meeting_name.md`. Validate the target filename with `validate_markdown(..., require_frontmatter=True, file_name=...)` before writing. Replace filesystem-reserved characters and trailing dots with `_` character by character, and reject control characters rather than trimming or rewriting names. Before overwriting an existing note, an adapter should reread the live file and preserve user changes. Do not publish transcripts, evidence, anomaly ledgers, or review history alongside the reader-facing note unless the operator explicitly requests those process artifacts.
 
 ## Privacy boundary
 

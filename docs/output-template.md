@@ -18,7 +18,7 @@ source_url: ""
 ---
 ```
 
-The current `require_frontmatter` validation profile checks the presence of `title`, `date`, `tags`, `source`, and `source_url`, validates the ISO date, and can compare values with supplied metadata. An integration may choose the actual title, tags, source vocabulary, URL, language, and destination convention.
+The `require_frontmatter` validation profile accepts only these five keys: `title`, `date`, `tags`, `source`, and `source_url`. Each key must appear once; duplicate keys, incomplete lines, and unknown keys fail closed. It checks that every key is present, validates the ISO date, and can compare values with supplied metadata. An integration may choose the actual name, tags, source vocabulary, URL, language, and destination convention.
 
 Tag and source vocabularies are configurable independently:
 
@@ -32,14 +32,32 @@ issues = validate_markdown(
     require_frontmatter=True,
     required_tags=("meeting", "notes"),
     allowed_sources=("local transcript", "audio upload"),
+    file_name="2026-04-15 Fictional Pilot Review.md",
 )
 ```
 
 For a generic profile, `required_tags=()` imposes no required tag and `allowed_sources=None` permits any source string. These are the CLI defaults. Omitting both Python arguments retains the backward-compatible legacy profile; open-source integrations should pass their profile explicitly.
 
+## Meeting name and filename consistency
+
+Determine the meeting name once and record it as metadata `meeting_name`. If a compatibility `title` metadata field is present, the two must be identical. Choose the name in this order: a name explicitly provided by the user; otherwise a concrete formal recording subject that matches the content; otherwise a concise summary of the complete transcript. An empty subject, a bare date, or a generic label such as "recording file" must not be adopted directly. Judge the meeting's nature from its actual content rather than a generic subject label.
+
+Under `require_frontmatter`, these four positions must contain the same meeting name verbatim:
+
+1. Frontmatter `title`.
+2. The single level-1 heading in the body.
+3. The `议题` line inside the single `## 会议信息` section.
+4. The filename with `YYYY-MM-DD ` removed from the start and `.md` removed from the end.
+
+Save the file as `YYYY-MM-DD meeting_name.md`. The date is added only to the filename; do not repeat it in the three name positions. If the name needs shortening, update `meeting_name` once and propagate it everywhere. Multi-topic meetings use one overall name and expand subtopics in body sections rather than inventing a second extended name in the `议题` field.
+
+A meeting name with leading or trailing whitespace or any Unicode control character fails closed; it is never silently trimmed. In the filename, replace each filesystem-reserved character (`/\:*?"<>|`) and each trailing dot with `_` character by character; do not delete characters or escape them by rewriting the meeting name. Any Unicode control character anywhere in the full path fails closed. Pass the target filename to `validate_markdown(..., require_frontmatter=True, file_name=...)` before saving.
+
+The deterministic gate reports `duplicate_frontmatter_field` for repeated frontmatter keys; name and structure consistency failures report `meeting_name_mismatch`; conflicts with supplied metadata report `frontmatter_metadata_mismatch`.
+
 ## Dynamic body
 
-1. Start with meeting information and a concise evidence-supported overview.
+1. Start with a single level-1 meeting-name heading, the single `会议信息` section containing the `议题` line, and a concise evidence-supported overview.
 2. Organize sections by actual topics, presenters, or workstreams. Add, rename, merge, or remove sections as needed.
 3. Include decisions, requirements, and actions only when corresponding verified evidence exists. Use neutral requirement headings when authority or role is unclear.
 4. Preserve material facts, numbers, dates, disagreements, conditions, negation, and later corrections without reproducing the transcript.

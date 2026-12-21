@@ -229,6 +229,8 @@ class ValidateMarkdownCommandTests(CliTestCase):
             "source_url: \"\"\n"
             "---\n"
             "# Cedar Pilot Review\n\n"
+            "## 会议信息\n\n"
+            "- 议题：Cedar Pilot Review\n\n"
             "The fictional pilot was approved.\n"
         )
 

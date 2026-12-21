@@ -336,6 +336,10 @@ def complete_final_markdown():
         "source_url: \"\"\n"
         "---\n"
         "# 云杉项目联调会\n\n"
+        "## 会议信息\n\n"
+        "- 日期：2026-12-21\n"
+        "- 来源：录音逐字稿\n"
+        "- 议题：云杉项目联调会\n\n"
         "## 核心结论\n\n"
         "预算3.5万元、1,000元，完成率50%，依据发改〔2026〕3号，日期2026-12-21。\n"
     )
@@ -466,6 +470,184 @@ class FinalMarkdownGateTests(unittest.TestCase):
                 ]
                 self.assertEqual([], self.validate(markdown, segments=segments))
 
+    def test_meeting_name_is_reused_in_frontmatter_heading_and_agenda(self):
+        for label, old, new in (
+            ("heading", "# 云杉项目联调会", "# 云杉项目讨论"),
+            ("agenda", "- 议题：云杉项目联调会", "- 议题：云杉项目年度联调与风险研判"),
+        ):
+            with self.subTest(field=label):
+                candidate = complete_final_markdown().replace(old, new)
+                self.assertIn(
+                    "meeting_name_mismatch",
+                    self.validate(candidate, require_frontmatter=True),
+                )
+
+        missing_agenda = complete_final_markdown().replace(
+            "- 议题：云杉项目联调会\n", ""
+        )
+        self.assertIn(
+            "meeting_name_mismatch",
+            self.validate(missing_agenda, require_frontmatter=True),
+        )
+
+    def test_file_name_reuses_date_and_meeting_name_with_filesystem_escaping(self):
+        self.assertEqual(
+            [],
+            self.validate(
+                complete_final_markdown(),
+                require_frontmatter=True,
+                file_name="2026-12-21 云杉项目联调会.md",
+            ),
+        )
+        for wrong_name in (
+            "2026-12-21 云杉项目讨论.md",
+            "云杉项目联调会.md",
+            "2026-12-22 云杉项目联调会.md",
+        ):
+            with self.subTest(file_name=wrong_name):
+                self.assertIn(
+                    "meeting_name_mismatch",
+                    self.validate(
+                        complete_final_markdown(),
+                        require_frontmatter=True,
+                        file_name=wrong_name,
+                    ),
+                )
+
+        escaped = complete_final_markdown().replace("云杉项目联调会", "云杉/项目联调会")
+        self.assertEqual(
+            [],
+            self.validate(
+                escaped,
+                require_frontmatter=True,
+                file_name="2026-12-21 云杉_项目联调会.md",
+            ),
+        )
+
+    def test_duplicate_frontmatter_title_fails_closed(self):
+        for second_title in ("云杉项目联调会", "通用录制名"):
+            with self.subTest(second_title=second_title):
+                candidate = complete_final_markdown().replace(
+                    "title: 云杉项目联调会\n",
+                    f"title: 云杉项目联调会\ntitle: {second_title}\n",
+                )
+                self.assertIn(
+                    "duplicate_frontmatter_field",
+                    self.validate(candidate, require_frontmatter=True),
+                )
+
+    def test_canonical_metadata_meeting_name_is_enforced(self):
+        self.assertEqual(
+            [],
+            self.validate(
+                complete_final_markdown(),
+                require_frontmatter=True,
+                metadata={
+                    "title": "云杉项目联调会",
+                    "meeting_name": "云杉项目联调会",
+                },
+            ),
+        )
+        for metadata in (
+            {"meeting_name": "通用录制名"},
+            {"title": "云杉项目联调会", "meeting_name": "通用录制名"},
+        ):
+            with self.subTest(metadata=metadata):
+                self.assertIn(
+                    "frontmatter_metadata_mismatch",
+                    self.validate(
+                        complete_final_markdown(),
+                        require_frontmatter=True,
+                        metadata=metadata,
+                    ),
+                )
+
+    def test_agenda_must_belong_to_single_meeting_information_section(self):
+        for old, new in (
+            ("## 会议信息", "## 其他章节"),
+            ("## 会议信息\n\n", ""),
+            ("## 核心结论", "## 会议信息\n\n## 核心结论"),
+        ):
+            with self.subTest(replacement=(old, new)):
+                candidate = complete_final_markdown().replace(old, new)
+                self.assertIn(
+                    "meeting_name_mismatch",
+                    self.validate(candidate, require_frontmatter=True),
+                )
+
+    def test_file_name_replaces_trailing_dots_instead_of_deleting_them(self):
+        candidate = complete_final_markdown().replace("云杉项目联调会", "云杉项目联调会.")
+        self.assertEqual(
+            [],
+            self.validate(
+                candidate,
+                require_frontmatter=True,
+                file_name="2026-12-21 云杉项目联调会_.md",
+            ),
+        )
+
+    def test_file_name_rejects_control_characters_in_full_path(self):
+        for file_name in (
+            "/bad\x00dir/2026-12-21 云杉项目联调会.md",
+            "C:\\bad\x01dir\\2026-12-21 云杉项目联调会.md",
+            "/bad\x7fdir/2026-12-21 云杉项目联调会.md",
+            "/bad\x85dir/2026-12-21 云杉项目联调会.md",
+        ):
+            with self.subTest(file_name=file_name):
+                self.assertIn(
+                    "meeting_name_mismatch",
+                    self.validate(
+                        complete_final_markdown(),
+                        require_frontmatter=True,
+                        file_name=file_name,
+                    ),
+                )
+
+    def test_meeting_name_rejects_unicode_control_characters(self):
+        for control in ("\x00", "\x7f", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\n", "\r"):
+            with self.subTest(control=repr(control)):
+                candidate = complete_final_markdown().replace(
+                    "云杉项目联调会", f"云杉{control}项目联调会"
+                )
+                for file_name in (
+                    None,
+                    "2026-12-21 云杉.md",
+                    "2026-12-21 云杉_项目联调会.md",
+                ):
+                    kwargs = {"require_frontmatter": True}
+                    if file_name is not None:
+                        kwargs["file_name"] = file_name
+                    self.assertIn(
+                        "meeting_name_mismatch",
+                        self.validate(candidate, **kwargs),
+                    )
+
+    def test_multiline_title_cannot_hide_as_unknown_frontmatter_key(self):
+        candidate = complete_final_markdown().replace(
+            "云杉项目联调会", "云杉\n项目:联调会"
+        )
+        self.assertIn(
+            "meeting_name_mismatch",
+            self.validate(candidate, require_frontmatter=True),
+        )
+
+    def test_meeting_name_rejects_edge_whitespace_instead_of_trimming(self):
+        for name in (" 云杉项目联调会", "云杉项目联调会 "):
+            with self.subTest(name=name):
+                candidate = complete_final_markdown().replace(
+                    "title: 云杉项目联调会", f'title: "{name}"'
+                )
+                for suffix in ("", "_"):
+                    self.assertIn(
+                        "meeting_name_mismatch",
+                        self.validate(
+                            candidate,
+                            require_frontmatter=True,
+                            metadata={"meeting_name": name},
+                            file_name=f"2026-12-21 云杉项目联调会{suffix}.md",
+                        ),
+                    )
+
     def test_frontmatter_matches_supplied_metadata_values(self):
         segments = [
             {
@@ -538,6 +720,8 @@ class ConfigurableFrontmatterProfileTests(unittest.TestCase):
             "source_url: \"\"\n"
             "---\n"
             "# Cedar Pilot Review\n\n"
+            "## 会议信息\n\n"
+            "- 议题：Cedar Pilot Review\n\n"
             "The team approved the fictional pilot.\n"
         )
 

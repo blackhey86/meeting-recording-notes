@@ -31,7 +31,7 @@ The default 8,000–12,000 character range, turn/sentence boundaries, and one-se
 
 The runtime uses only the Python standard library and performs no network calls. No credentials, login sessions, recording identifiers, fixed note-vault layout, or local model configuration are bundled. External systems are optional adapters with explicit operator authorization.
 
-The CLI's generic frontmatter mode does not prescribe a fixed tag or source vocabulary. Integrations may impose their own validation profile through options or Python arguments. Output is written only to paths explicitly selected by the caller.
+The CLI's generic frontmatter mode does not prescribe a fixed tag or source vocabulary. Integrations may impose their own validation profile through options or Python arguments. Under `require_frontmatter`, the structural contract still applies to every profile: only the five documented keys are allowed, duplicates or malformed/unknown fields fail closed, and the meeting name must match across frontmatter, the single level-1 heading, the meeting-information `议题` line, and the filename. Output is written only to paths explicitly selected by the caller.
 
 ## Public design references
 

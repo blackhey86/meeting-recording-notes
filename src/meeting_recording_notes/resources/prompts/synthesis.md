@@ -21,7 +21,11 @@ Write a readable, sufficiently detailed whole-meeting note in the language reque
 
 ## Configurable frontmatter and destination
 
-Use the operator's metadata and validation profile. The packaged generic template contains `title`, `date`, `tags`, `source`, and `source_url`; the current `require_frontmatter` gate expects those fields. Tag and source vocabularies are configurable through `required_tags` and `allowed_sources`, or the corresponding CLI options. No fixed note-vault directory or source label is prescribed.
+Use the operator's metadata and validation profile. The packaged generic template contains `title`, `date`, `tags`, `source`, and `source_url`; the current `require_frontmatter` gate expects those fields and allows only those five keys, each appearing once. Duplicate keys, incomplete lines, and unknown keys fail closed. Tag and source vocabularies are configurable through `required_tags` and `allowed_sources`, or the corresponding CLI options. No fixed note-vault directory or source label is prescribed.
+
+Determine the meeting name once and record it as metadata `meeting_name`. If a compatibility `title` metadata field is also supplied, the two values must be identical. Precedence for choosing the name is: user-provided name, then a concrete formal recording subject that matches the content, then a concise summary of the complete transcript. Never use an empty subject, a bare date, or a generic label such as "recording file" as the name; decide the meeting's nature from its actual content rather than a generic subject label.
+
+Reuse the identical meeting name verbatim in the frontmatter `title`, the single level-1 heading, the `议题` line inside the single `会议信息` section, and the filename after the date and before `.md`. Save the file as `YYYY-MM-DD meeting_name.md`; do not put the date into those three name positions. If the name needs shortening, update `meeting_name` once and propagate it everywhere. Multi-topic meetings use one overall name; expand subtopics in the body rather than writing a second extended name in the `议题` field. Meeting names with leading or trailing whitespace or any Unicode control character fail closed; do not silently trim them. Replace each filesystem-reserved character (`/\:*?"<>|`) and trailing dot in the filename with `_`, never by deletion or by rewriting the meeting name.
 
 The note's destination is outside this prompt. Return candidate content only; do not claim that it was saved to a repository.
 
@@ -31,4 +35,4 @@ The note's destination is outside this prompt. Return candidate content only; do
 - Do not append the transcript or evidence cards.
 - Ensure tables have consistent columns and headings are not duplicated at the same path.
 - The raw template contains instructions and examples and is not itself a valid deliverable.
-- After generation, the orchestrator must run `validate_markdown` with the selected profile and unique source segments, then obtain independent semantic review. A clean deterministic result is not semantic approval.
+- Before delivery, run `validate_markdown` with the selected profile, unique source segments, and metadata, then pass `file_name` with the target filename to recheck the date, meeting name, and filename consistency. After generation, obtain independent semantic review. A clean deterministic result is not semantic approval.

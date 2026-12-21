@@ -7,12 +7,13 @@ source_url: ""
 ---
 # Fictional Meeting Title
 
-<!-- Replace all example values. Choose tags, source vocabulary, language, and destination according to the operator's metadata and validation profile. -->
+<!-- Replace all example values. Choose tags, source vocabulary, language, and destination according to the operator's metadata and validation profile. Keep frontmatter to the five listed keys only, with no duplicate, incomplete, or unknown fields. The frontmatter title, the single level-1 heading, the 议题 line in the single 会议信息 section, and the filename after YYYY-MM-DD and before .md must all reuse the same meeting name verbatim. Save as YYYY-MM-DD meeting_name.md. -->
 
-## Meeting information
+## 会议信息
 
 - Date: Use reliable meeting metadata.
 - Source: Describe the actual supplied input.
+- 议题: Fictional Meeting Title
 - Participants or units: Include only explicit information; remove this line if unknown.
 
 ## Overview

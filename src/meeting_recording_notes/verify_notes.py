@@ -962,16 +962,18 @@ def _is_table_separator(line):
 
 
 def _split_frontmatter(markdown):
-    """Return parsed scalar fields, body, and whether a YAML block exists."""
+    """Return fields, body, presence, duplicate keys, and malformed structure."""
 
     lines = markdown.splitlines()
     if not lines or lines[0].strip() != "---":
-        return {}, markdown, False
+        return {}, markdown, False, set(), False
     closing = next((index for index in range(1, len(lines)) if lines[index].strip() == "---"), None)
     if closing is None:
-        return {}, markdown, False
+        return {}, markdown, False, set(), False
     fields = {}
     list_values = {}
+    duplicate_fields = set()
+    malformed = False
     current_key = None
     for line in lines[1:closing]:
         stripped = line.strip()
@@ -983,13 +985,18 @@ def _split_frontmatter(markdown):
             )
             continue
         if ":" not in line:
+            malformed = True
             continue
         key, value = line.split(":", 1)
         current_key = key.strip()
+        if current_key not in {"title", "date", "tags", "source", "source_url"}:
+            malformed = True
+        if current_key in fields or current_key in list_values:
+            duplicate_fields.add(current_key)
         fields[current_key] = value.strip().strip("\"'")
     for key, values in list_values.items():
         fields[key] = values
-    return fields, "\n".join(lines[closing + 1 :]), True
+    return fields, "\n".join(lines[closing + 1 :]), True, duplicate_fields, malformed
 
 
 def _structured_final_values(text):
@@ -1054,12 +1061,15 @@ def validate_markdown(
     require_frontmatter=False,
     required_tags=("学习笔记", "综合"),
     allowed_sources=("腾讯会议云录制", "本地音频", "录音逐字稿"),
+    file_name=None,
 ):
     """Return stable issue-type strings for unsafe final Markdown.
 
     ``required_tags`` and ``allowed_sources`` configure the optional
     frontmatter profile. Pass ``required_tags=()`` or ``allowed_sources=None``
-    to disable the corresponding fixed vocabulary check.
+    to disable the corresponding fixed vocabulary check. ``file_name`` enables
+    the ``YYYY-MM-DD meeting_name.md`` filename consistency check under
+    ``require_frontmatter``.
     """
 
     if not isinstance(markdown, str) or not markdown.strip():
@@ -1071,8 +1081,24 @@ def validate_markdown(
         if issue_type not in issues:
             issues.append(issue_type)
 
-    frontmatter, body, has_frontmatter = _split_frontmatter(markdown)
+    if require_frontmatter and any(
+        unicodedata.category(character) == "Cc" and character not in "\n\r\t"
+        for character in markdown
+    ):
+        add("meeting_name_mismatch")
+
+    (
+        frontmatter,
+        body,
+        has_frontmatter,
+        duplicate_frontmatter_fields,
+        malformed_frontmatter,
+    ) = _split_frontmatter(markdown)
+    if malformed_frontmatter:
+        add("meeting_name_mismatch")
     if require_frontmatter:
+        if duplicate_frontmatter_fields:
+            add("duplicate_frontmatter_field")
         if not has_frontmatter:
             add("missing_frontmatter")
         else:
@@ -1108,6 +1134,67 @@ def validate_markdown(
                         expected_value = expected_value.isoformat()
                     if frontmatter[field] != expected_value:
                         add("frontmatter_metadata_mismatch")
+                if "meeting_name" in metadata and "title" in frontmatter:
+                    if frontmatter["title"] != metadata["meeting_name"]:
+                        add("frontmatter_metadata_mismatch")
+
+    if require_frontmatter and has_frontmatter:
+        meeting_title = str(frontmatter.get("title", ""))
+        heading_titles = []
+        agenda_titles = []
+        meeting_info_sections = 0
+        in_meeting_info = False
+        for line in body.splitlines():
+            heading = _HEADING_RE.match(line)
+            if heading is not None:
+                level = len(heading.group(1))
+                heading_title = re.sub(
+                    r"[ \t]+#+[ \t]*$", "", heading.group(2)
+                ).strip()
+                if level == 1:
+                    heading_titles.append(heading_title)
+                if level <= 2:
+                    in_meeting_info = level == 2 and heading_title == "会议信息"
+                    if in_meeting_info:
+                        meeting_info_sections += 1
+            agenda = re.match(r"^\s*[-*]\s*议题\s*[：:]\s*(.*?)\s*$", line)
+            if agenda is not None and in_meeting_info:
+                agenda_titles.append(agenda.group(1).strip())
+        if (
+            not meeting_title
+            or meeting_title != meeting_title.strip()
+            or any(
+                unicodedata.category(character) == "Cc" for character in meeting_title
+            )
+            or meeting_info_sections != 1
+            or len(heading_titles) != 1
+            or len(agenda_titles) != 1
+            or heading_titles[0] != meeting_title
+            or agenda_titles[0] != meeting_title
+        ):
+            add("meeting_name_mismatch")
+        if file_name is not None:
+            if (
+                not isinstance(file_name, str)
+                or not file_name.strip()
+                or any(
+                    unicodedata.category(character) == "Cc" for character in file_name
+                )
+            ):
+                add("meeting_name_mismatch")
+            else:
+                basename = re.split(r"[/\\]", file_name)[-1]
+                safe_title = "".join(
+                    "_" if unicodedata.category(character) == "Cc" else character
+                    for character in meeting_title
+                )
+                safe_title = re.sub(r'[/\\:*?"<>|]', "_", safe_title)
+                safe_title = re.sub(
+                    r"[ .]+$", lambda match: "_" * len(match.group(0)), safe_title
+                )
+                expected_name = f"{frontmatter.get('date', '')} {safe_title}.md"
+                if basename != expected_name:
+                    add("meeting_name_mismatch")
 
     if _CODE_FENCE_RE.search(markdown):
         add("code_fence")
