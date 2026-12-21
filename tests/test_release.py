@@ -46,7 +46,7 @@ class SourceDistributionManifestTests(unittest.TestCase):
         self.assertTrue(manifest_path.is_file(), "MANIFEST.in is missing")
         manifest = manifest_path.read_text(encoding="utf-8")
         required_directives = (
-            "include README.md LICENSE SKILL.md PRIVACY.md SECURITY.md CONTRIBUTING.md",
+            "include README*.md LICENSE SKILL.md PRIVACY.md SECURITY.md CONTRIBUTING.md",
             "include .gitignore",
             "recursive-include docs *.md",
             "recursive-include examples *",

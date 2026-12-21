@@ -1,0 +1,145 @@
+# meeting-recording-notes
+
+[English](README.md) | 简体中文
+
+一个仅使用 Python 标准库的工具包、命令行程序和 Hermes 技能提示词，用于把完整会议逐字稿整理为有证据支撑的会议笔记。它提供保留原文的切块、证据卡校验、确定性的引文/数字/状态检查、Markdown 质量门，以及独立语义复审报告的校验。
+
+## 功能范围
+
+包含：
+
+- 解析 TXT、Markdown、SRT、WebVTT 和受支持的腾讯会议兼容 JSON。
+- 无损逐字稿规范化、可配置切块、overlap 来源标识和可续跑 manifest。
+- 证据卡、清洗后证据、终稿 Markdown 和独立复审报告校验器。
+- 通用提示词和可编辑的笔记模板。
+- 本地 CLI 与 Python API；核心运行时不依赖任何第三方包。
+
+不包含：录制获取、ASR、LLM 推理、浏览器自动化、Office 文档提取、笔记库写入、凭证或登录态。这些能力由使用方按需接入外部适配器，详见 [docs/adapters.md](docs/adapters.md)。
+
+## 环境要求与安装
+
+需要 Python **3.10 或更高版本**。
+
+```console
+python -m pip install .
+```
+
+开发时如果暂不安装，POSIX 系统可在命令前加 `PYTHONPATH=src`；其他平台请配置等价的 `src` 导入路径。
+
+## CLI
+
+安装后的命令为 `meeting-notes`。以下示例全部使用虚构数据和相对路径。
+
+### 准备逐字稿
+
+```console
+meeting-notes prepare examples/fictional.txt \
+  --format txt --output-dir run \
+  --min-chars 8000 --max-chars 12000 --overlap-segments 1
+```
+
+格式可选 `txt`、`md`、`srt`、`vtt` 和 `tencent_json`。命令读取 UTF-8，并在 `run/` 下写入 `transcript.normalized.json`、`chunks.json` 和 `manifest.json`。重复运行时可能覆盖这三个生成文件，但不会修改其他文件。
+
+规范化 JSON 的 `parsed` 字段保存解析结果，`source_sha256` 保存原始 UTF-8 输入字节的 SHA-256。
+
+### 核验证据
+
+```console
+meeting-notes verify run/evidence.json run/transcript.normalized.json \
+  --output run/programmatic-qa.json
+```
+
+省略 `--output` 时，JSON 结果输出到 stdout。结果包含 `notes` 和 `anomalies`；保留的证据会标记为 `verified`，无依据的条目或行动字段会被删除或清空，并记录异常。
+
+### 校验候选 Markdown
+
+```console
+meeting-notes validate-markdown run/candidate.md \
+  --transcript run/transcript.normalized.json \
+  --metadata run/metadata.json --require-frontmatter
+```
+
+成功时输出 `[]` 并退出 `0`；存在校验问题时输出 JSON 列表并退出 `1`；输入错误向 stderr 输出简短信息并退出 `2`。
+
+CLI 默认使用通用 profile，不限定必需标签或来源词汇。需要限制时可显式添加并重复使用以下选项：
+
+```console
+meeting-notes validate-markdown run/candidate.md --require-frontmatter \
+  --required-tag meeting --required-tag project \
+  --allowed-source "local transcript" --allowed-source "audio upload"
+```
+
+### 校验独立复审报告
+
+```console
+meeting-notes validate-review run/independent-review.json \
+  --candidate run/candidate.md --manifest run/manifest.json \
+  --evidence-card run/evidence/chunk-0001.json \
+  --evidence-card run/evidence/chunk-0002.json \
+  --anomalies run/anomaly-ledger.json --reviewer-id reviewer-c \
+  --forbidden-reviewer extractor-a --forbidden-reviewer writer-b
+```
+
+命令输出 JSON 问题列表。只要存在问题，或报告为 `pass=false`，即使报告结构有效也退出 `1`。只有零问题且 `pass=true` 才成功。
+
+## Python API
+
+```python
+from meeting_recording_notes import (
+    chunk_segments,
+    create_manifest,
+    parse_transcript,
+    validate_markdown,
+    verify_notes,
+)
+
+raw = "Speaker A: Approve the fictional pilot."
+parsed = parse_transcript(raw, source_format="txt")
+chunks = chunk_segments(parsed["segments"], min_chars=20, max_chars=100)
+manifest = create_manifest(chunks)
+
+result = verify_notes(evidence, parsed["segments"])
+issues = validate_markdown(
+    candidate,
+    segments=parsed["segments"],
+    metadata={"title": "Fictional Pilot Review"},
+    require_frontmatter=True,
+    required_tags=(),
+    allowed_sources=None,
+)
+```
+
+公共导出还包括续跑辅助函数、引文定位、证据卡校验和独立复审校验。为保持向后兼容，省略 `required_tags` 和 `allowed_sources` 时仍使用旧版 Python validation profile。通用集成应显式传入自己的 profile：`required_tags=()` 关闭必需标签限制，`allowed_sources=None` 关闭来源限制。
+
+详见 [docs/input-contract.md](docs/input-contract.md)、[docs/evidence-schema.md](docs/evidence-schema.md) 和 [docs/output-template.md](docs/output-template.md)。
+
+## Hermes 技能入口
+
+把仓库根目录的 [SKILL.md](SKILL.md) 作为 Hermes 技能提示词。它引用 `docs/` 以及 `src/meeting_recording_notes/resources/` 下的提示词和模板；这些资源也会随安装包发布。规定流程为：证据卡 → 程序核验 → 综合成稿 → 独立语义复审。
+
+## 独立语义复审不可省略
+
+确定性核验只检查结构、显式状态、文字引文、数字和部分元数据关系，不能证明摘要忠实、覆盖完整、归属正确或文字质量合格。独立语义复审必须对照完整逐字稿、全部证据、清洗后证据、候选稿、manifest 和异常历史。程序零问题不能替代独立语义复审。
+
+## 隐私与输出边界
+
+核心只在本地解析和校验，不发起网络请求。会议内容、说话人、引文和复审过程件可能包含敏感信息。请使用自行选择的存储位置，执行适当的保留策略，绝不在测试或 issue 中发布真实逐字稿或凭证。
+
+CLI 只写入显式指定的输出路径，不传输内容、不访问账号、不选择个人笔记库，也不声称拥有任何本机授权。可选 ASR、会议服务、LLM、浏览器和笔记库适配器应分别定义自己的安全与隐私边界。详见 [PRIVACY.md](PRIVACY.md) 和 [SECURITY.md](SECURITY.md)。
+
+## 测试
+
+```console
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+python3 -m py_compile src/meeting_recording_notes/*.py
+```
+
+安装后可直接运行 `python -m unittest discover -s tests -v`，无需再设置导入路径。测试和 fixtures 只使用虚构材料。
+
+## 设计参考
+
+公开工作流参考，以及分离确定性质量门和语义质量门的理由，见 [docs/design-rationale.md](docs/design-rationale.md)。本项目没有复制上游项目代码。
+
+## 许可证
+
+MIT，详见 [LICENSE](LICENSE)。

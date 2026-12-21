@@ -1,5 +1,7 @@
 # meeting-recording-notes
 
+English | [简体中文](README.zh-CN.md)
+
 A standard-library Python package, CLI, and Hermes skill prompt for turning complete meeting transcripts into evidence-grounded notes. It combines source-preserving chunking, evidence-card validation, deterministic quote/number/state checks, Markdown gates, and independent semantic-review validation.
 
 ## Scope
