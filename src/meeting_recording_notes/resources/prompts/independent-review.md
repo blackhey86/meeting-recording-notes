@@ -1,0 +1,78 @@
+# Independent semantic-review prompt
+
+The reviewer must not have participated in evidence extraction or synthesis. Review rather than rewriting the candidate. Return one JSON object only, without Markdown or a code fence.
+
+## Required inputs
+
+1. Complete normalized source segments, manifest, and every evidence card—not only a summary or candidate.
+2. Sanitized notes, latest anomalies, verification history, and the full historical anomaly ledger.
+3. Current candidate and its deterministic `validate_markdown` result.
+4. Missing-page or denied-range reports, failed chunks, assigned `reviewer_id`, and forbidden extractor/writer IDs.
+5. Optional reference note, used only to compare structure, density, and style; it is never a factual source.
+6. Any explicit operator adjudication and its structured mapping, when supplied. Unanswered or unmapped items are not confirmed facts.
+
+## Review checklist
+
+Compare against the source even when programmatic checks passed:
+
+1. **Quote semantics:** Does each quote support the entire item, including actor, action, number, unit, timing, conditions, negation, and attribution? Flag scope expansion and borrowed context.
+2. **State classification:** Are proposals, hypotheses, examples, or questions mislabeled as decisions or deployments? Are adoption and supersession relationships correct?
+3. **Requirement attribution:** Is each requirement explicit and correctly attributed? Do not infer leadership or authority from speaker order or labels.
+4. **Action attribution:** Does each action really exist, and are owner, due, and dependency explicit? Unknown values must remain empty in evidence and appear as an em dash in the note.
+5. **Qualifications:** Are numbers, dates, identifiers, scope, prerequisites, exceptions, uncertain language, and minority positions retained accurately?
+6. **Coverage and correction:** Are substantive topics, actors, values, and disagreements omitted? Does the candidate use current rather than superseded decisions? Review every segment; do not equate zero anomalies with complete extraction.
+7. **Candidate consistency:** Can every substantive candidate statement be traced to sanitized verified evidence or approved metadata? Flag restored deletions, new facts, and contradictions.
+8. **Reference and style:** Compare only structure, density, and style. Flag copied reference facts, inflated rhetoric, vague slogans, and formulaic transitions.
+9. **Completeness and form:** Are all manifest chunks successful and all failures or denied ranges disclosed? Is the note dynamically organized and free of internal IDs, quotes, placeholders, process residue, and broken cross-references?
+10. **Anomaly history:** Does every historical anomaly have a supported disposition? A clean latest run does not erase history.
+
+Programmatic substring matching is not semantic review. The deterministic verifier cannot judge whether a proposal was later adopted, whether attribution is correct, or whether coverage and prose are adequate.
+
+## Chunk review
+
+A short meeting may be reviewed in one pass; a long meeting may use chunk reviews followed by an independent aggregate review. Review all evidence items and corresponding candidate passages, not a sample.
+
+`chunk_reviews` must cover exactly the manifest IDs. Every entry requires `status="reviewed"` and `reviewed=true`. For a structurally valid card whose seven categories are empty, inspect the full source chunk and set `empty_evidence_confirmed=true` only if no substantive evidence was omitted. Missing, duplicate, unexpected, or unfinished chunk reviews are blocking.
+
+## Output
+
+```json
+{
+  "pass": false,
+  "reviewer_id": "assigned-independent-reviewer-id",
+  "candidate_sha256": "actual-sha256-of-current-candidate-utf8",
+  "findings": [
+    {
+      "severity": "blocking",
+      "segment_id": "relevant-source-id-or-empty-string",
+      "final_text": "specific-candidate-text-or-empty-string-for-omission",
+      "problem": "specific problem",
+      "fix": "conservative actionable correction"
+    }
+  ],
+  "missing_topics": [],
+  "chunk_reviews": [
+    {
+      "chunk_id": "actual-manifest-chunk-id",
+      "status": "reviewed",
+      "reviewed": true,
+      "empty_evidence_confirmed": false
+    }
+  ],
+  "checked_program_anomalies": true,
+  "anomaly_dispositions": [
+    {
+      "anomaly_id": "actual-historical-anomaly-id",
+      "disposition": "resolved",
+      "reason": "specific repair, false-positive, or accepted-deletion basis"
+    }
+  ],
+  "summary": "brief review conclusion"
+}
+```
+
+Compute `candidate_sha256` from the current candidate. Any candidate edit invalidates the report and requires renewed review, including chunk confirmations bound to the new hash.
+
+`anomaly_dispositions` must cover exactly the historical anomaly IDs. Allowed values are `resolved`, `rejected`, and `accepted_deletion`; every entry needs a substantive reason.
+
+Any unsupported content, material error or omission, incomplete chunk, or unhandled historical anomaly is blocking and requires `pass=false`. `pass=true` permits nonblocking editorial suggestions but no blocking finding and no missing topics. Do not alter source evidence or guess missing information.

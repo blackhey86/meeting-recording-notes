@@ -1,0 +1,37 @@
+{
+  "paragraphs": [
+    {
+      "pid": "p-2",
+      "start_time": 6000,
+      "end_time": 9000,
+      "speaker": {"user_name": "周宁"},
+      "sentences": [
+        {"words": [{"text": "测试"}, {"text": "数据"}]},
+        {"words": [{"text": "已经"}, {"text": "备好。"}]}
+      ]
+    },
+    {
+      "pid": "p-1",
+      "start_time": 1000,
+      "end_time": 5000,
+      "speaker": {"user_name": "林晓"},
+      "sentences": [
+        {"words": [{"text": "我们"}, {"text": "先确认"}]},
+        {"words": [{"text": "联调"}, {"text": "安排。"}]}
+      ]
+    },
+    {
+      "pid": "p-2",
+      "start_time": 6000,
+      "end_time": 9000,
+      "speaker": {"user_name": "周宁"},
+      "sentences": [
+        {"words": [{"text": "测试"}, {"text": "数据"}]},
+        {"words": [{"text": "已经"}, {"text": "备好。"}]}
+      ]
+    }
+  ],
+  "no_permission_ranges": [
+    {"start_time": 9000, "end_time": 10000, "reason": "虚构无权限片段"}
+  ]
+}

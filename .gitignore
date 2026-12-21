@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Meeting source media and generated sensitive artifacts
+meeting-notes-runs/
+run/
+runs/
+*.mp3
+*.mp4
+*.m4a
+*.wav
+*.mov
+transcript.normalized.json
+transcript.jsonl
+chunks.json
+manifest.json
+evidence.sanitized.json
+programmatic-qa*.json*
+anomaly-ledger.json
+review-participants.json
+user-adjudication.json
+independent-review.json
+candidate*.md
+coverage-audit.json
+failures.md
+
+# Never publish real meeting material by accident
+obsidian/
+vault/

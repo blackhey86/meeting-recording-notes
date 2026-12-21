@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "code": 0,
+  "message": "success",
+  "data": {
+    "code": 0,
+    "more": false,
+    "minutes": {
+      "audio_detect": "已完成",
+      "is_transcripts_complete": true,
+      "lang": "zh",
+      "paragraphs": [
+        {
+          "pid": "0",
+          "speaker": "林晓",
+          "speaker_open_id": "fictional-open-a",
+          "start_time": "00:00:00",
+          "end_time": "00:00:04",
+          "text": "我们先确认虚构演练安排。"
+        },
+        {
+          "pid": "1",
+          "speaker": "周宁",
+          "speaker_open_id": "fictional-open-b",
+          "start_time": "00:00:04",
+          "end_time": "00:00:09",
+          "text": "请记录虚构测试安排。"
+        }
+      ]
+    }
+  }
+}

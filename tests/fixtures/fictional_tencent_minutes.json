@@ -1,0 +1,16 @@
+{
+  "minutes": {
+    "paragraphs": [
+      {
+        "pid": "m-1",
+        "start_time": 1200,
+        "end_time": 3600,
+        "speaker": {"user_name": "王岚"},
+        "sentences": [
+          {"words": [{"text": "请记录"}, {"text": "虚构演练"}, {"text": "安排。"}]}
+        ]
+      }
+    ]
+  },
+  "no_permission_ranges": []
+}

@@ -1,0 +1,48 @@
+# Design rationale
+
+## Goal
+
+Turn a complete meeting transcript into readable notes without treating model fluency as evidence. The package separates deterministic local processing from optional acquisition and language-model services.
+
+## Pipeline
+
+1. Preserve the exact input and calculate its SHA-256.
+2. Normalize segments and fail closed on malformed or incomplete supported input.
+3. Split long transcripts into bounded chunks with source-preserving overlap and a resumable manifest.
+4. Extract one schema-constrained evidence card per chunk.
+5. Merge exact source identities and run deterministic quote, number, state, and action-field checks.
+6. Synthesize only from sanitized verified evidence and explicit metadata.
+7. Validate the candidate Markdown and independent semantic-review report.
+8. Deliver only the candidate note to an operator-selected destination; retain transcripts, evidence, anomalies, and reviews as process artifacts.
+
+Each stage has a distinct failure mode. Acquisition, transcription, extraction, synthesis, and review failures must not be collapsed into a generic success message.
+
+## Why two different gates are required
+
+Substring matching can show that a quote occurs in a cited segment. It cannot show that an item faithfully summarizes that quote, that a suggestion was later approved, that an action owner is correct, or that the candidate covers the meeting. Consequently, deterministic verification is necessary but insufficient.
+
+Independent semantic review must compare the complete transcript, all cards, sanitized notes, candidate, manifest, and historical anomalies. The reviewer must not have extracted or written the material under review. A report is bound to the candidate SHA-256 so edits invalidate prior approval.
+
+## Chunking and resume
+
+The default 8,000–12,000 character range, turn/sentence boundaries, and one-segment overlap are local design choices, not claims about another project's algorithm. Source IDs and fragment offsets make overlap deduplication deterministic. A manifest prevents failed or pending chunks from silently entering synthesis.
+
+## Generic and private by default
+
+The runtime uses only the Python standard library and performs no network calls. No credentials, login sessions, recording identifiers, fixed note-vault layout, or local model configuration are bundled. External systems are optional adapters with explicit operator authorization.
+
+The CLI's generic frontmatter mode does not prescribe a fixed tag or source vocabulary. Integrations may impose their own validation profile through options or Python arguments. Output is written only to paths explicitly selected by the caller.
+
+## Public design references
+
+The following public projects informed workflow ideas. This package does not copy their code, claim their endorsement, or assert that they implement the same gates:
+
+- AudioNotes — separation of transcription and note generation: <https://github.com/harry0703/AudioNotes>
+- ScribeWizard — scaffolded generation rather than one-pass summarization: <https://github.com/Bklieger/ScribeWizard>
+- Yogurt — local long-meeting workflows and retained transcripts: <https://github.com/FrigadeHQ/yogurt>
+- OpenOats — transcript/note separation and staged processing: <https://github.com/yazinsai/OpenOats> and <https://github.com/yazinsai/OpenOats/blob/main/docs/meeting-format-spec.md>
+- local-meeting-ai — evidence cards, verbatim quotes, programmatic checks, and secondary review: <https://github.com/ssaillant/local-meeting-ai>
+- Meetily — staged local meeting-processing ideas: <https://github.com/Zackriya-Solutions/meetily>
+- anarlog — separation of transcription, editable notes, and export: <https://github.com/fastrepl/anarlog>
+
+These links are design references only; no upstream source code is vendored here.
