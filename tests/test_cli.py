@@ -103,7 +103,7 @@ class ValidateReviewCommandTests(CliTestCase):
         super().setUp()
         self.candidate_text = "# Fictional Review\n\nThe pilot was approved.\n"
         self.candidate = self.root / "candidate.md"
-        self.candidate.write_text(self.candidate_text, encoding="utf-8")
+        self.candidate.write_bytes(self.candidate_text.encode("utf-8"))
         self.manifest = self.write_json(
             "manifest.json",
             {
@@ -394,8 +394,8 @@ class PrepareCommandTests(CliTestCase):
     def test_documented_fictional_example_prepares_two_paragraphs(self):
         source = Path(__file__).resolve().parents[1] / "examples" / "fictional.txt"
         self.assertTrue(source.is_file(), "README example input is missing")
-        raw = source.read_text(encoding="utf-8")
-        self.assertEqual(2, len(raw.strip().split("\n\n")))
+        raw = source.read_bytes().decode("utf-8")
+        self.assertEqual(2, len(raw.replace("\r\n", "\n").strip().split("\n\n")))
         self.assertTrue(raw.isascii())
 
         exit_code, stdout, stderr = self.run_cli(
@@ -421,7 +421,7 @@ class PrepareCommandTests(CliTestCase):
     def test_prepare_writes_normalized_transcript_chunks_and_manifest(self):
         raw = "Alex: Approve the fictional pilot.\nBlake: Prepare the demo data."
         source = self.root / "input.txt"
-        source.write_text(raw, encoding="utf-8")
+        source.write_bytes(raw.encode("utf-8"))
         unrelated = self.root / "run" / "keep.json"
         unrelated.parent.mkdir()
         unrelated.write_text('{"keep": true}\n', encoding="utf-8")
