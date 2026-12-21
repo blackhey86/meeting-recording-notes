@@ -113,14 +113,6 @@ issues = validate_markdown(
 
 公共导出还包括续跑辅助函数、引文定位、证据卡校验和独立复审校验。为保持向后兼容，省略 `required_tags` 和 `allowed_sources` 时仍使用旧版 Python validation profile。通用集成应显式传入自己的 profile：`required_tags=()` 关闭必需标签限制，`allowed_sources=None` 关闭来源限制。
 
-## 会议名称与终稿文件名一致性
-
-启用 `require_frontmatter` 时，frontmatter 只允许 `title`、`date`、`tags`、`source`、`source_url` 五个键且各出现一次；重复键报 `duplicate_frontmatter_field`，残缺行或未知键失败关闭。元数据 `meeting_name` 是会议名称的唯一源；兼容保留 `title` 元数据时，二者必须相同。名称优先级为：用户明确提供的名称 > 具体且与内容相符的正式录制主题 > 根据完整逐字稿概括。不得直接采用空主题、仅日期或“录音文件”等通用名称；会议性质按实际内容判断，而非照搬通用主题标签。
-
-frontmatter `title`、正文唯一一级标题、唯一 `## 会议信息` 章节中的 `议题` 行，以及文件名去掉开头 `YYYY-MM-DD ` 日期和 `.md` 扩展名后的部分，必须逐字一致。文件保存为 `YYYY-MM-DD meeting_name.md`。会议名称含首尾空白或任意 Unicode 控制字符时失败关闭，不做静默裁剪；文件名中的文件系统保留字符（`/\:*?"<>|`）和末尾点逐字符替换为 `_`，完整路径任何位置含 Unicode 控制字符均失败关闭。保存前将目标 `file_name` 传给 `validate_markdown` 复核。名称或结构冲突报 `meeting_name_mismatch`，元数据冲突报 `frontmatter_metadata_mismatch`。
-
-详见 [docs/input-contract.md](docs/input-contract.md)、[docs/evidence-schema.md](docs/evidence-schema.md) 和 [docs/output-template.md](docs/output-template.md)。
-
 ## Hermes 技能入口
 
 把仓库根目录的 [SKILL.md](SKILL.md) 作为 Hermes 技能提示词。它引用 `docs/` 以及 `src/meeting_recording_notes/resources/` 下的提示词和模板；这些资源也会随安装包发布。规定流程为：证据卡 → 程序核验 → 综合成稿 → 独立语义复审。
