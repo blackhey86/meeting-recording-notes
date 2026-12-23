@@ -83,4 +83,25 @@ meeting-notes validate-markdown run/candidate.md \
 
 Add repeated `--required-tag` and `--allowed-source` options only when a restricted vocabulary is desired. The command prints a JSON issue list and exits `0` for an empty list, `1` for validation issues, and `2` for input errors.
 
+## Strict style and ordinal handling (opt-in)
+
+The public default meeting profile is unchanged: actions render as a pipe table with em dash (`—`) placeholders for unknown owner, due, or dependency, and `strict_style` defaults to `False` (both in Python and on the CLI). Existing profiles and default checks are therefore unaffected.
+
+`validate_markdown` always masks only line-leading Markdown structural ordinals (ordered-list markers like `1. ` or `12) ` and ATX heading ordinals like `## 1. ` or `### 2) `) before checking unsupported body numbers. Numbers inside sentences or after a heading's ordinal are still verified against `segments` and `metadata`. Structural ordinal masking never exempts an invalid `会议信息` heading name.
+
+Passing `strict_style=True` (or CLI `--strict-style`) enables an additional optional profile gate:
+
+- `prohibited_dash`: body text contains `—` or `–` (frontmatter excluded). Pass `allow_dash=True` (CLI `--allow-dash`) to exempt dashes when an operator's style requires them; note this conflicts with the default em dash table placeholders, so use it only with an explicit operator profile.
+- `prohibited_emoji`: emoji characters in the note.
+- `forbidden_section`: an exact level-2 heading `待确认事项`, including numbered forms such as `## 2. 待确认事项` or `## 2、待确认事项`. Level-3 headings and non-exact titles like `## 待确认事项汇总` do not trigger it.
+- `excessive_heading_depth`: ATX headings level 4 or deeper (`####` and above) in the body.
+
+## Delivery boundaries
+
+- Do not expose segment IDs, quotes, evidence JSON, internal timestamps, QA reports, processing comments, or review findings in the reader-facing note.
+- Do not include placeholders, code fences, duplicate section paths, malformed tables, or unsupported numbers and dates.
+- Keep uncertain names, values, units, and attribution in run-local process artifacts. Omit them from the final note unless a short qualification is essential to avoid changing meaning.
+- Do not append the full transcript or evidence cards to the note.
+- Treat existing user edits as authoritative. The core CLI never chooses or writes a note-vault destination.
+
 A zero issue list is only the deterministic gate. The candidate still requires independent semantic review.

@@ -2,15 +2,16 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A standard-library Python package, CLI, and Hermes skill prompt for turning complete meeting transcripts into evidence-grounded notes. It combines source-preserving chunking, evidence-card validation, deterministic quote/number/state checks, Markdown gates, and independent semantic-review validation.
+A standard-library Python package, CLI, and Hermes skill prompt for turning complete meeting transcripts into evidence-grounded notes, with optional lightweight interview and class-note modes. Meeting mode combines source-preserving chunking, evidence-card validation, deterministic quote/number/state checks, Markdown gates, and independent semantic-review validation. Interview and class modes use quote-ledger, Markdown, and independent-review gates instead of meeting evidence cards.
 
 ## Scope
 
 Included:
 
-- TXT, Markdown, SRT, WebVTT, and supported Tencent-compatible JSON parsing.
+- TXT, Markdown, SRT, WebVTT, and supported Tencent-compatible JSON parsing, plus optional `speaker_heading_levels` for Markdown speaker headings.
 - Lossless transcript normalization, configurable chunks, overlap identities, and resumable manifests.
 - Evidence-card, sanitized-note, final-Markdown, and independent-review validators.
+- Optional interview (`interview`) and class (`class`, with `transcript` or `provided_notes` input) modes using programmatic quote-ledger, Markdown, and review-report gates (`verify_quote_ledger`, `validate_light_markdown`, `validate_light_review`).
 - Strict final-note naming and frontmatter gates: allowed-key-only frontmatter, duplicate/malformed key rejection, meeting-name consistency across frontmatter, heading, meeting-information agenda, and filename, plus control-character and filesystem-safe filename checks.
 - Generic prompts and an editable note template.
 - Local CLI and Python API with no runtime dependencies outside the Python standard library.
@@ -39,7 +40,7 @@ meeting-notes prepare examples/fictional.txt \
   --min-chars 8000 --max-chars 12000 --overlap-segments 1
 ```
 
-Formats are `txt`, `md`, `srt`, `vtt`, and `tencent_json`. The command reads UTF-8 and writes `transcript.normalized.json`, `chunks.json`, and `manifest.json` under `run/`. It may overwrite those three generated files on rerun but does not modify other files.
+Formats are `txt`, `md`, `srt`, `vtt`, and `tencent_json`. The command reads UTF-8 and writes `transcript.normalized.json`, `chunks.json`, and `manifest.json` under `run/`. It may overwrite those three generated files on rerun but does not modify other files. For Markdown files that use headings as speaker names, pass `--speaker-heading-levels 2` (or `2,3`) or call `parse_transcript(raw, "md", speaker_heading_levels=[2])`; default behavior without it is unchanged.
 
 The normalized JSON contains the parser result under `parsed` and the exact UTF-8 input hash under `source_sha256`.
 
@@ -69,6 +70,15 @@ meeting-notes validate-markdown run/candidate.md --require-frontmatter \
   --required-tag meeting --required-tag project \
   --allowed-source "local transcript" --allowed-source "audio upload"
 ```
+
+Optional strict style checks are off by default (`strict_style=False`); the default meeting action table with em dash unknowns is unchanged. Enable them only for a profile that wants them:
+
+```console
+meeting-notes validate-markdown run/candidate.md --strict-style
+meeting-notes validate-markdown run/candidate.md --strict-style --allow-dash
+```
+
+`--strict-style` checks body dashes (`—`/`–`, waived by `--allow-dash`), emoji, an exact level-2 `待确认事项` section, and headings level 4 or deeper. Number back-checking masks only line-leading list and heading ordinals, so ordinary list numbering is not flagged as an unsupported number.
 
 ### Validate an independent review
 
@@ -113,9 +123,11 @@ issues = validate_markdown(
 
 Public exports also include chunk-resume helpers, quote location, evidence-card validation, and independent-review validation. For backward compatibility, omitting `required_tags` and `allowed_sources` retains the legacy Python validation profile. Generic integrations should pass their profile explicitly: `required_tags=()` disables required-tag restrictions and `allowed_sources=None` disables source restrictions.
 
+Lightweight interview and class workflows export `verify_quote_ledger`, `validate_light_markdown`, `validate_light_review`, `create_light_run_dir`, and `write_text_no_overwrite` (all standard-library, with exclusive no-overwrite file creation). They pair a quote ledger with candidate Markdown checks, an independent reviewer report bound to candidate/ledger/source SHA-256 hashes, and versioned `candidate-vN.md` files. See the packaged mode rules under `src/meeting_recording_notes/resources/modes/` and `light-review.md` under `resources/prompts/`.
+
 ## Hermes skill entry point
 
-Use the repository-root [SKILL.md](SKILL.md) as the Hermes skill prompt. It references `docs/` and the prompts/template under `src/meeting_recording_notes/resources/`, which are also included as installed package data. The required workflow is evidence cards → programmatic verification → synthesis → independent semantic review.
+Use the repository-root [SKILL.md](SKILL.md) as the Hermes skill prompt. It routes by deliverable to meeting (default), interview, or class mode and references `docs/` and the prompts/template/modes under `src/meeting_recording_notes/resources/`, which are also included as installed package data. The meeting workflow is evidence cards → programmatic verification → synthesis → independent semantic review; interview and class use the lightweight quote-ledger and review gates above.
 
 ## Semantic review is mandatory
 

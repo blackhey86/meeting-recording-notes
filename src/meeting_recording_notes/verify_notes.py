@@ -58,6 +58,10 @@ _NAMED_PLACEHOLDER_RE = re.compile(
     r"待补充|待填写|待完善|(?<![A-Za-z])(?:TBD|TODO|FIXME)(?![A-Za-z])",
     re.IGNORECASE,
 )
+_LIST_ORDINAL_RE = re.compile(r"^\s{0,3}\d+[.)](?=\s)")
+_HEADING_ORDINAL_RE = re.compile(r"^(#{1,6}[ \t]+)(\d+[.)])(?=\s)")
+_DEEP_HEADING_RE = re.compile(r"^[ \t]{0,3}#{4,}[ \t]+", re.MULTILINE)
+_EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 _SEGMENT_ID_RE = re.compile(
     r"segment[_ -]?id"
     r"|(?<![A-Za-z0-9_])seg-[A-Za-z0-9_-]+"
@@ -1062,6 +1066,9 @@ def validate_markdown(
     required_tags=("学习笔记", "综合"),
     allowed_sources=("腾讯会议云录制", "本地音频", "录音逐字稿"),
     file_name=None,
+    *,
+    strict_style=False,
+    allow_dash=False,
 ):
     """Return stable issue-type strings for unsafe final Markdown.
 
@@ -1069,7 +1076,8 @@ def validate_markdown(
     frontmatter profile. Pass ``required_tags=()`` or ``allowed_sources=None``
     to disable the corresponding fixed vocabulary check. ``file_name`` enables
     the ``YYYY-MM-DD meeting_name.md`` filename consistency check under
-    ``require_frontmatter``.
+    ``require_frontmatter``. ``strict_style`` is opt-in and checks prose style;
+    ``allow_dash=True`` exempts dashes when ``strict_style`` is enabled.
     """
 
     if not isinstance(markdown, str) or not markdown.strip():
@@ -1229,11 +1237,35 @@ def validate_markdown(
             add("unexpected_final_date")
         if not body_documents.issubset(source_documents):
             add("unexpected_final_document_number")
-        numeric_body = list(unicodedata.normalize("NFKC", body))
+        numeric_text = unicodedata.normalize("NFKC", body)
+        masked_lines = []
+        for line in numeric_text.split("\n"):
+            line = _LIST_ORDINAL_RE.sub(lambda m: " " * len(m.group(0)), line)
+            line = _HEADING_ORDINAL_RE.sub(
+                lambda m: m.group(1) + " " * len(m.group(2)), line
+            )
+            masked_lines.append(line)
+        numeric_body = list("\n".join(masked_lines))
         for start, end in structured_spans:
             numeric_body[start:end] = " " * (end - start)
         if _unexpected_numbers("".join(numeric_body), source_numbers):
             add("unexpected_final_number")
+
+    if strict_style:
+        if not allow_dash and ("—" in body or "–" in body):
+            add("prohibited_dash")
+        if _EMOJI_RE.search(markdown):
+            add("prohibited_emoji")
+        for line in body.splitlines():
+            heading = _HEADING_RE.match(line)
+            if heading is not None and len(heading.group(1)) == 2:
+                title = re.sub(r"[ \t]+#+[ \t]*$", "", heading.group(2)).strip()
+                title = re.sub(r"^[0-9]+[.、][ \t]*", "", title)
+                if title == "待确认事项":
+                    add("forbidden_section")
+                    break
+        if _DEEP_HEADING_RE.search(body):
+            add("excessive_heading_depth")
 
     seen_sections = set()
     heading_stack = []

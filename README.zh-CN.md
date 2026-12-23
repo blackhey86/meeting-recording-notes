@@ -2,15 +2,16 @@
 
 [English](README.md) | 简体中文
 
-一个仅使用 Python 标准库的工具包、命令行程序和 Hermes 技能提示词，用于把完整会议逐字稿整理为有证据支撑的会议笔记。它提供保留原文的切块、证据卡校验、确定性的引文/数字/状态检查、Markdown 质量门，以及独立语义复审报告的校验。
+一个仅使用 Python 标准库的工具包、命令行程序和 Hermes 技能提示词，用于把完整会议逐字稿整理为有证据支撑的会议笔记，并可选支持访谈与课堂轻量模式。会议模式提供保留原文的切块、证据卡校验、确定性的引文/数字/状态检查、Markdown 质量门和独立语义复审校验；访谈和课堂模式改用引语账本、Markdown 与独立复审门禁，不走会议证据卡。
 
 ## 功能范围
 
 包含：
 
-- 解析 TXT、Markdown、SRT、WebVTT 和受支持的腾讯会议兼容 JSON。
+- 解析 TXT、Markdown、SRT、WebVTT 和受支持的腾讯会议兼容 JSON，支持可选的 `speaker_heading_levels` 按 Markdown 标题识别说话人。
 - 无损逐字稿规范化、可配置切块、overlap 来源标识和可续跑 manifest。
 - 证据卡、清洗后证据、终稿 Markdown 和独立复审报告校验器。
+- 可选访谈（`interview`）与课堂（`class`，支持 `transcript` 或 `provided_notes`）模式，提供程序化引语账本、Markdown 与复审门禁（`verify_quote_ledger`、`validate_light_markdown`、`validate_light_review`）。
 - 严格的终稿命名与 frontmatter 门禁：frontmatter 仅允许规定键、拒绝重复键/残缺行/未知键，校验 frontmatter、一级标题、会议信息中的议题与文件名四处会议名称一致，并检查控制字符和文件系统安全文件名。
 - 通用提示词和可编辑的笔记模板。
 - 本地 CLI 与 Python API；核心运行时不依赖任何第三方包。
@@ -39,7 +40,7 @@ meeting-notes prepare examples/fictional.txt \
   --min-chars 8000 --max-chars 12000 --overlap-segments 1
 ```
 
-格式可选 `txt`、`md`、`srt`、`vtt` 和 `tencent_json`。命令读取 UTF-8，并在 `run/` 下写入 `transcript.normalized.json`、`chunks.json` 和 `manifest.json`。重复运行时可能覆盖这三个生成文件，但不会修改其他文件。
+格式可选 `txt`、`md`、`srt`、`vtt` 和 `tencent_json`。命令读取 UTF-8，并在 `run/` 下写入 `transcript.normalized.json`、`chunks.json` 和 `manifest.json`。重复运行时可能覆盖这三个生成文件，但不会修改其他文件。Markdown 用标题标注说话人时，可加 `--speaker-heading-levels 2`（或 `2,3`），或在 Python 中调用 `parse_transcript(raw, "md", speaker_heading_levels=[2])`；不传参的默认行为完全不变。
 
 规范化 JSON 的 `parsed` 字段保存解析结果，`source_sha256` 保存原始 UTF-8 输入字节的 SHA-256。
 
@@ -69,6 +70,15 @@ meeting-notes validate-markdown run/candidate.md --require-frontmatter \
   --required-tag meeting --required-tag project \
   --allowed-source "local transcript" --allowed-source "audio upload"
 ```
+
+可选严格样式检查默认关闭（`strict_style=False`），默认行动项表格与 em dash 未知占位保持不变，仅在调用方明确需要时开启：
+
+```console
+meeting-notes validate-markdown run/candidate.md --strict-style
+meeting-notes validate-markdown run/candidate.md --strict-style --allow-dash
+```
+
+`--strict-style` 检查正文破折号（`—`/`–`，可用 `--allow-dash` 豁免）、emoji、精确的二级“待确认事项”章节以及四级及以上标题。数字反查只遮蔽行首列表序号和标题序号，不影响正文数字检查。
 
 ### 校验独立复审报告
 
@@ -113,9 +123,11 @@ issues = validate_markdown(
 
 公共导出还包括续跑辅助函数、引文定位、证据卡校验和独立复审校验。为保持向后兼容，省略 `required_tags` 和 `allowed_sources` 时仍使用旧版 Python validation profile。通用集成应显式传入自己的 profile：`required_tags=()` 关闭必需标签限制，`allowed_sources=None` 关闭来源限制。
 
+轻量访谈/课堂流程还导出 `verify_quote_ledger`、`validate_light_markdown`、`validate_light_review`、`create_light_run_dir` 和 `write_text_no_overwrite`（纯标准库，写入采用独占创建不覆盖已有文件），配合引语账本、绑定候选稿/账本/原文三类 SHA-256 的复审报告和 `candidate-vN.md` 版本留存使用。模式规则见包内 `src/meeting_recording_notes/resources/modes/`，复审提示词见 `light-review.md`（位于 `resources/prompts/`）。
+
 ## Hermes 技能入口
 
-把仓库根目录的 [SKILL.md](SKILL.md) 作为 Hermes 技能提示词。它引用 `docs/` 以及 `src/meeting_recording_notes/resources/` 下的提示词和模板；这些资源也会随安装包发布。规定流程为：证据卡 → 程序核验 → 综合成稿 → 独立语义复审。
+把仓库根目录的 [SKILL.md](SKILL.md) 作为 Hermes 技能提示词。它按交付物在会议（默认）、访谈和课堂三种模式间分流，并引用 `docs/` 以及 `src/meeting_recording_notes/resources/` 下的提示词、模板和模式文档；这些资源也会随安装包发布。会议流程为：证据卡 → 程序核验 → 综合成稿 → 独立语义复审；访谈和课堂使用上述轻量引语账本与复审门禁。
 
 ## 独立语义复审不可省略
 

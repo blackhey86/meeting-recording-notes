@@ -25,7 +25,11 @@ Independent semantic review must compare the complete transcript, all cards, san
 
 ## Chunking and resume
 
-The default 8,000–12,000 character range, turn/sentence boundaries, and one-segment overlap are local design choices, not claims about another project's algorithm. Source IDs and fragment offsets make overlap deduplication deterministic. A manifest prevents failed or pending chunks from silently entering synthesis.
+The default 8,000–12,000 character range, turn/sentence boundaries, and one-segment overlap are local design choices, not claims about another project's algorithm. Evidence-card overlap deduplication uses `(category, text, segment_ids, quote)`, while chunk-fragment offsets only locate overlong-turn splits. A manifest prevents failed or pending chunks from silently entering synthesis.
+
+## Version 1.1.0 capability batch
+
+Public version 1.1.0 syncs the generalizable capability batch: Markdown speaker-heading parsing (`speaker_heading_levels`), structural list/heading ordinal masking plus opt-in `strict_style`/`allow_dash` Markdown checks (with `strict_style=False` by default), and the programmatic lightweight interview/class workflow (`verify_quote_ledger`, `validate_light_markdown`, `validate_light_review`, `create_light_run_dir`, `write_text_no_overwrite`, English mode guides, and the light-review prompt). The meeting default profile remains pipe action tables with em dash unknown placeholders.
 
 ## Generic and private by default
 

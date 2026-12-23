@@ -1,20 +1,32 @@
 ---
 name: meeting-recording-notes
-description: "Use when turning an authorized complete meeting transcript into evidence-grounded notes with deterministic checks and independent semantic review."
-version: 1.0.1
+description: "Use when turning complete meeting, interview, or class transcripts (or provided class notes) into source-grounded notes with deterministic checks and independent review."
+version: 1.1.0
 ---
 
 # Meeting Recording Notes
 
-Normalize a complete transcript, extract evidence by chunk, verify it deterministically, synthesize a candidate, and require independent semantic review. Do not summarize an existing summary or treat fluent model output as evidence.
+Support three deliverable-driven modes: evidence-grounded meeting notes (default full evidence-chain workflow), interview notes, and class notes. Interview and class modes use lightweight quote-ledger, Markdown, and independent-review gates instead of the meeting evidence-card schema. Never summarize an existing summary or treat fluent model output as evidence.
 
 ## Scope
 
-- Core inputs are UTF-8 TXT, MD, SRT, VTT, and supported Tencent-compatible JSON.
-- Audio/ASR, document extraction, meeting-service acquisition, LLM calls, browsers, and note repositories are optional external adapters. They are not bundled and have no inherited credentials or login state.
+- Core inputs are UTF-8 TXT, MD, SRT, VTT, and supported Tencent-compatible JSON, plus `provided_notes` text for class mode.
+- Audio/ASR, subtitle or meeting-service acquisition, document extraction, LLM calls, browsers, and note repositories are optional external adapters. They are not bundled and have no inherited credentials or login state. Upstream acquisition/ASR adapters only retrieve complete source text and coverage metadata; they never auto-archive to a note library or pre-write a summary deliverable.
 - The core package is standard-library only and performs no network calls.
 - Keep complete transcripts, quotes, evidence, manifests, QA history, anomalies, and reviews in run-local process artifacts. Deliver only the reader-facing note unless the operator explicitly requests process files.
-- The CLI writes only explicit output arguments. It does not select a personal vault, scan a note library, or overwrite unrelated files.
+- The CLI writes only explicit output arguments. It does not select a personal vault, scan a note library, or overwrite unrelated files. Light-mode helpers create versioned files with exclusive no-overwrite writes.
+
+## Mode routing
+
+Route by the deliverable the operator asks for, not by speaker count alone:
+
+| Mode | Deliverables / triggers | Workflow and rules | Default profile |
+| --- | --- | --- | --- |
+| Meeting (`meeting`) | Meeting minutes, decisions, requirements, follow-up actions, meeting archive notes | Required workflow below (evidence cards → `verify_notes` → synthesis → `validate_markdown` → independent review) | Pipe action table, em dash for unknown action fields, `strict_style=False`, operator-configured tags/sources |
+| Interview (`interview`) | Interview article, guest Q&A, interview summary, golden quotes, podcast/conversation write-up | Packaged `interview-notes.md` + lightweight workflow below | No meeting action/decision tables; quote ledger and light review |
+| Class (`class`) | Class or lecture notes, Cornell/outline/QEC notes, study or review notes | Packaged `class-notes.md` + lightweight workflow below (`source_kind` is `transcript` or `provided_notes`) | Primary method plus optional Feynman overlay; quote ledger and light review |
+
+If a transcript could fit more than one mode and the requested deliverables are ambiguous, ask once to clarify. If the operator does not answer, proceed with the closest stated deliverable (for an unspecified interview deliverable, default to an interview summary).
 
 ## Read first
 
@@ -26,18 +38,31 @@ Repository documentation:
 4. `docs/adapters.md`
 5. `docs/design-rationale.md` when changing the workflow
 
-Packaged prompts and template:
+Packaged prompts, template, and mode rules:
 
 - `src/meeting_recording_notes/resources/prompts/evidence-extraction.md`
 - `src/meeting_recording_notes/resources/prompts/synthesis.md`
 - `src/meeting_recording_notes/resources/prompts/independent-review.md`
+- `src/meeting_recording_notes/resources/prompts/light-review.md`
 - `src/meeting_recording_notes/resources/templates/meeting-notes.md`
+- `src/meeting_recording_notes/resources/modes/interview-notes.md`
+- `src/meeting_recording_notes/resources/modes/class-notes.md`
 
-Use the same resources from the installed package when the repository layout is unavailable.
+When working outside the repository checkout, read the same resources from the installed package with `importlib.resources`, using package-relative resource paths (for example the light-review prompt or mode files) rather than repository paths:
+
+```python
+from importlib import resources
+
+prompt_text = (
+    resources.files("meeting_recording_notes")
+    .joinpath("resources/prompts/light-review.md")
+    .read_text(encoding="utf-8")
+)
+```
 
 ## Run artifacts
 
-Use an operator-selected run directory, for example:
+Use an operator-selected run directory for meeting mode, for example:
 
 ```text
 meeting-notes-runs/<date>-<short-name>/
@@ -56,9 +81,17 @@ meeting-notes-runs/<date>-<short-name>/
 └── failures.md
 ```
 
+Interview and class modes use an isolated directory from `create_light_run_dir` containing `source/`, `transcript.normalized.json`, `speaker-map.json` (when used), `quote-ledger.json`, `review-participants.json`, versioned `candidate-vN.md` and `reviews/light-review-vN.json`, and canonical `candidate.md` plus `light-review.json` only after review passes.
+
 Keep source input read-only. Record source SHA-256, acquisition coverage, denied ranges, failed chunks, and adapter details without credentials.
 
-## Required workflow
+## Shared input parsing and completeness (all three modes)
+
+`parse_transcript` returns `source_text` (the exact input string), normalized `segments`, and `no_permission_ranges` (access-denied ranges for supported JSON, otherwise `[]`). Pass `source_text` and `no_permission_ranges` to reviewers and disclose coverage gaps; never fill missing speech with generated text.
+
+For `md` input, optional `speaker_heading_levels` (a non-empty list/tuple/set of integers 1–6, or CLI `--speaker-heading-levels 2,3`) lets selected heading levels name speakers. Non-speaker headings flush the current paragraph buffer without changing the current speaker. Default `speaker_heading_levels=None` leaves Markdown behavior unchanged.
+
+## Meeting required workflow
 
 ### 1. Acquire and prepare a complete transcript
 
@@ -68,7 +101,7 @@ Use an authorized optional adapter when input is not already a supported transcr
 meeting-notes prepare <INPUT> --format <txt|md|srt|vtt|tencent_json> --output-dir <RUN_DIR>
 ```
 
-Optional `--min-chars`, `--max-chars`, and `--overlap-segments` control chunking. The command overwrites only its three generated files in the explicit run directory. Empty, malformed, incomplete, or conflicting input fails closed.
+Optional `--min-chars`, `--max-chars`, and `--overlap-segments` control chunking; `--speaker-heading-levels` is available for Markdown speaker headings. The command overwrites only its three generated files in the explicit run directory. Empty, malformed, incomplete, or conflicting input fails closed.
 
 ### 2. Extract and audit every chunk
 
@@ -76,7 +109,7 @@ Give one chunk and the evidence-extraction prompt to an extractor. Record its ID
 
 Run `validate_evidence_card(card, chunk_id)`. Mark the chunk `succeeded` only when the card exists and returns `[]`; otherwise mark `failed`. Resume only pending/failed chunks and block synthesis until all succeed.
 
-Audit every source segment for coverage, including empty-evidence chunks. Distinguish procedural speech from omitted substance. Overlap is deduplicated by exact source ID, quote, and fragment offsets, not fuzzy similarity.
+Audit every source segment for coverage, including empty-evidence chunks. Distinguish procedural speech from omitted substance. Overlap is deduplicated by `(category, text, segment_ids, quote)`, not fuzzy similarity. (`start_offset`/`end_offset` belong only to chunk fragments produced for overlong turns; they are not fields in the evidence-card schema.)
 
 ### 3. Verify merged evidence programmatically
 
@@ -88,7 +121,9 @@ Use unique normalized source segments. Synthesis may consume only returned sanit
 
 ### 4. Synthesize the candidate
 
-Provide the synthesis prompt, template, explicit metadata, and sanitized verified evidence only. Use the requested language and dynamic sections. Do not expose internal IDs, quotes, QA, or uncertain process details in the note. Unknown action fields display an em dash.
+Provide the synthesis prompt, template, explicit metadata, and sanitized verified evidence only. Use the requested language and dynamic sections. Do not expose internal IDs, quotes, QA, or uncertain process details in the note.
+
+The public default meeting action profile is unchanged: pipe table with an em dash (`—`) for unknown owner, due, or dependency, and `strict_style=False` by default. An operator may opt into `strict_style=True` and optionally `allow_dash=True` when their profile forbids dashes (see section 5).
 
 Frontmatter values and validation vocabulary follow the operator's profile. Under `require_frontmatter`, only `title`, `date`, `tags`, `source`, and `source_url` are allowed; each key must appear once, and duplicate keys, incomplete lines, or unknown keys fail closed. Required tags and allowed sources remain configurable.
 
@@ -105,6 +140,15 @@ meeting-notes validate-markdown <RUN_DIR>/candidate.md \
 ```
 
 The generic CLI imposes no fixed tag/source vocabulary. Add repeated `--required-tag` or `--allowed-source` only when required by the integration. `[]` and exit `0` are required, but do not prove semantic quality.
+
+Opt-in strict style checks are off by default (`strict_style=False`); enable them only for a profile that wants them:
+
+```console
+meeting-notes validate-markdown <RUN_DIR>/candidate.md --strict-style
+meeting-notes validate-markdown <RUN_DIR>/candidate.md --strict-style --allow-dash
+```
+
+`--strict-style` reports `prohibited_dash` for body `—`/`–` (unless `--allow-dash` is set), `prohibited_emoji`, `forbidden_section` for an exact level-2 `待确认事项` heading (including numbered `## N. 待确认事项`, not level-3 or `待确认事项汇总`), and `excessive_heading_depth` for headings level 4 and deeper. Number back-checking masks only line-leading ordered-list and ATX-heading ordinals, never numbers inside sentence text.
 
 The Python API also accepts `file_name`. Before saving, call `validate_markdown(candidate, segments=segments, metadata=metadata, require_frontmatter=True, file_name=<TARGET_FILENAME>)` with the selected profile and require `[]`. Under `require_frontmatter` the gate enforces the strict five-key frontmatter set (reporting `duplicate_frontmatter_field` for repeated keys), the single level-1 heading, the single `会议信息` section and its `议题` line, and `meeting_name_mismatch` for name or structure conflicts. Metadata conflicts report `frontmatter_metadata_mismatch`.
 
@@ -129,3 +173,13 @@ Delivery requires both no validation issues and `report.pass=true`. Programmatic
 Report input completeness, failed or denied ranges, deterministic results, review status, and unresolved process-only uncertainties. Keep unclear names, numbers, units, and attribution out of the final note unless a short qualification is essential.
 
 An optional repository adapter may implement duplicate detection and destination conventions. It must reread and preserve user edits and must not publish process artifacts by default. No delivery to a personal note library is implicit.
+
+## Interview and class lightweight workflow
+
+Follow packaged `interview-notes.md` or `class-notes.md` for templates and method rules. Both light modes share one programmatic sequence and do not run the meeting evidence-card pipeline:
+
+1. **Input completeness:** Obtain full source text from an external acquisition/ASR adapter without auto-archiving. Parse with `parse_transcript` (using `speaker_heading_levels` when Markdown speaker headings need attribution) and keep `source_text`, `segments`, and `no_permission_ranges`. For class `source_kind="provided_notes"`, use the user-supplied notes/text as the sole source and judge coverage relative to it.
+2. **Run directory and role ledger:** Call `create_light_run_dir(base_dir, mode, date_str, short_name)` (mode `"interview"` or `"class"`) for an exclusive fresh directory. Save `quote-ledger.json` (schema `{"quotes": [...]}` with non-empty `quote`, `speaker`, and `fragments` of `text` + `segment_ids`) and `review-participants.json` (`writers`, `organizers`, `reviewers`, `forbidden_reviewer_ids = writers + organizers`). Record `speaker_aliases` mappings when display names differ from raw labels.
+3. **Candidate and quote/Markdown gates:** Save `candidate-v1.md` (increment `N` on each revision, never overwrite) with `write_text_no_overwrite`. Require `validate_light_markdown(candidate, mode=..., source_kind=...)` and `verify_quote_ledger(quote_ledger, segments, speaker_aliases=..., candidate_markdown=candidate, source_text=source_text)` both to return `[]`. Both `source_kind` values run full structural Markdown checks; code fences (such as Mermaid) are masked. Final candidates contain zero `【?】` or `[?]` uncertainty markers.
+4. **Independent reviewer and review gate:** Give a reviewer who is in none of the writer/organizer roles the packaged `light-review.md` prompt with full `source_text`, `segments`, `no_permission_ranges`, candidate, quote ledger, all three hash baselines, assigned `reviewer_id`, `forbidden_reviewer_ids`, `expected_mode`, `source_kind`, and `review-participants.json`. Store the raw JSON report with `write_text_no_overwrite` at `reviews/light-review-vN.json`, then call `validate_light_review(...)`. Delivery requires `[]` issues **and** `report.get("pass") is True`. Any edit to candidate, ledger, or source invalidates the review and requires a new version number.
+5. **Canonical promotion and no-overwrite delivery:** Only after review passes, copy that version verbatim to canonical `candidate.md` and `light-review.json` in the run directory (archiving any earlier unversioned canonical under its version number first). Write the user-facing deliverable with `write_text_no_overwrite`; on `FileExistsError`, pick a new versioned filename or ask the operator. Process artifacts remain in the run directory, and no note-library or vault write happens implicitly.

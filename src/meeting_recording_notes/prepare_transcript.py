@@ -353,11 +353,57 @@ def _parse_tencent(raw):
     return segments, ranges
 
 
-def parse_transcript(raw, source_format):
+def _validate_speaker_heading_levels(levels):
+    if not isinstance(levels, (list, tuple, set)) or not levels:
+        raise ValueError("speaker_heading_levels must be a non-empty list/tuple/set of ints")
+    for level in levels:
+        if isinstance(level, bool) or not isinstance(level, int) or not 1 <= level <= 6:
+            raise ValueError("speaker_heading_levels entries must be integers in 1..6")
+    return set(levels)
+
+
+def _parse_md_by_speaker_headings(raw, levels):
+    heading_re = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+(.+?)[ \t]*$")
+    normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
+    segments = []
+    current_speaker = ""
+    buffer = []
+
+    def flush():
+        if not buffer:
+            return
+        text = "\n".join(buffer).strip()
+        buffer.clear()
+        if text:
+            segments.append(
+                _segment(f"md-{len(segments) + 1:04d}", current_speaker, text)
+            )
+
+    for line in normalized.split("\n"):
+        match = heading_re.match(line)
+        if match is not None:
+            flush()
+            level = len(match.group(1))
+            if level in levels:
+                title = re.sub(r"[ \t]+#+[ \t]*$", "", match.group(2)).strip()
+                if title:
+                    current_speaker = title
+            continue
+        if not line.strip():
+            flush()
+        else:
+            buffer.append(line)
+    flush()
+    return segments
+
+
+def parse_transcript(raw, source_format, speaker_heading_levels=None):
     """Return ``source_text``, normalized ``segments`` and permission ranges.
 
     ``source_text`` is always the exact input string. Invalid, empty, or
     unparseable input raises :class:`ValueError` rather than returning no work.
+    For ``md`` input, ``speaker_heading_levels`` optionally selects which ATX
+    heading levels set the current speaker; other headings keep it unchanged.
     """
 
     if not isinstance(raw, str):
@@ -372,8 +418,18 @@ def parse_transcript(raw, source_format):
     if normalized_format not in {"txt", "md", "srt", "vtt", "tencent_json"}:
         raise ValueError(f"Unsupported transcript format: {source_format!r}")
 
+    if speaker_heading_levels is not None:
+        if normalized_format != "md":
+            raise ValueError("speaker_heading_levels is only valid for md format")
+        levels = _validate_speaker_heading_levels(speaker_heading_levels)
+    else:
+        levels = None
+
     if normalized_format in {"txt", "md"}:
-        segments = _parse_plain(raw, normalized_format)
+        if normalized_format == "md" and levels is not None:
+            segments = _parse_md_by_speaker_headings(raw, levels)
+        else:
+            segments = _parse_plain(raw, normalized_format)
         ranges = []
     elif normalized_format in {"srt", "vtt"}:
         segments = _parse_subtitles(raw, normalized_format)

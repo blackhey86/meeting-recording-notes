@@ -75,6 +75,28 @@ Missing audio segments, unavailable pages, denied ranges, and uncertain source c
 
 A speaker-labelled transcript cannot mix labelled turns and unlabelled body lines. Fully unlabelled text is split into nonempty paragraphs with an empty speaker. Labels are preserved literally. A single repeated label does not prove a single-person meeting, and labels must not be reassigned from conversational guesses.
 
+### Speaker headings in Markdown (`speaker_heading_levels`)
+
+By default (`speaker_heading_levels=None`), Markdown headings are excluded from body text and speaker attribution comes only from inline labels such as `Name: text`. When a Markdown transcript uses headings to identify speakers (common for interviews or lectures), pass `speaker_heading_levels` to `parse_transcript`:
+
+```python
+parsed = parse_transcript(markdown_text, source_format="md", speaker_heading_levels=[2])
+```
+
+CLI equivalent (`--format md` only):
+
+```console
+meeting-notes prepare interview.md --format md --output-dir run --speaker-heading-levels 2,3
+```
+
+Rules:
+
+- Only `md` (or alias `markdown`) accepts `speaker_heading_levels`; supplying it for any other format raises `ValueError`.
+- It must be a non-empty list, tuple, or set of integers `1..6` (`bool` and string values are rejected with `ValueError`). The CLI flag takes comma-separated integers and fails with exit `2` before creating the output directory when invalid.
+- An ATX heading at a selected level sets `current_speaker` to its heading text (closing `#` markers and surrounding whitespace stripped).
+- Any other heading (different level, such as a chapter title) flushes the current paragraph buffer and is excluded from body text, but does **not** change `current_speaker`; subsequent unlabelled lines stay attributed to the previous speaker until a new selected speaker heading appears.
+- Unlabelled text before the first selected speaker heading has `speaker=""`, and paragraph breaks flush segments as usual.
+
 ## Chunks and overlap
 
 ```python
@@ -92,7 +114,7 @@ chunks = chunk_segments(
 - Complete turns remain intact when they fit. Overlong turns split at a usable sentence ending before falling back to a character boundary.
 - Each chunk contains `chunk_id`, `text`, `segment_ids`, and `segments`.
 - Overlap reuses source identities and is included only when it fits the limit. Long-turn fragments retain `start_offset` and `end_offset`.
-- Deduplicate complete turns by `(category, text, segment_id, quote)` and fragments by `(category, text, segment_id, start_offset, end_offset, quote)`. Do not merge different facts merely because they sound similar.
+- Deduplicate evidence items across overlapping chunks by `(category, text, segment_ids, quote)`. The `start_offset` and `end_offset` fields belong only to long-turn chunk fragments in `chunks.json`, not to evidence-card items. Do not merge different facts merely because they sound similar.
 
 ## Manifest and resume
 

@@ -498,5 +498,35 @@ class PrepareCommandTests(CliTestCase):
         )
 
 
+class StrictStyleCliTests(CliTestCase):
+    def test_validate_markdown_strict_style_and_allow_dash(self):
+        candidate = self.root / "candidate.md"
+        candidate.write_text("# Title\n\nBody with — dash.\n", encoding="utf-8")
+
+        code, out, err = self.run_cli("validate-markdown", candidate)
+        self.assertEqual((0, "[]\n", ""), (code, out, err))
+
+        code, out, err = self.run_cli(
+            "validate-markdown", candidate, "--strict-style"
+        )
+        self.assertEqual(1, code)
+        self.assertIn("prohibited_dash", json.loads(out))
+        self.assertEqual("", err)
+
+        code, out, err = self.run_cli(
+            "validate-markdown", candidate, "--strict-style", "--allow-dash"
+        )
+        self.assertEqual((0, "[]\n", ""), (code, out, err))
+
+    def test_validate_markdown_strict_style_flag_rejects_emoji(self):
+        candidate = self.root / "emoji.md"
+        candidate.write_text("# Title 📌\n\nPlain text.\n", encoding="utf-8")
+        code, out, _ = self.run_cli(
+            "validate-markdown", candidate, "--strict-style"
+        )
+        self.assertEqual(1, code)
+        self.assertIn("prohibited_emoji", json.loads(out))
+
+
 if __name__ == "__main__":
     unittest.main()

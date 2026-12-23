@@ -6,7 +6,7 @@ The reviewer must not have participated in evidence extraction or synthesis. Rev
 
 1. Complete normalized source segments, manifest, and every evidence card—not only a summary or candidate.
 2. Sanitized notes, latest anomalies, verification history, and the full historical anomaly ledger.
-3. Current candidate and its deterministic `validate_markdown` result.
+3. Current candidate and its deterministic `validate_markdown` result (including opt-in `strict_style` results only when the operator selected that profile; default meeting validation keeps `strict_style=False`).
 4. Missing-page or denied-range reports, failed chunks, assigned `reviewer_id`, and forbidden extractor/writer IDs.
 5. Optional reference note, used only to compare structure, density, and style; it is never a factual source.
 6. Any explicit operator adjudication and its structured mapping, when supplied. Unanswered or unmapped items are not confirmed facts.

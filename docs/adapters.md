@@ -13,6 +13,17 @@ An audio/video adapter may record or read media and invoke an operator-selected 
 
 The package does not prescribe an ASR engine or model.
 
+### Upstream adapter interface for all three modes
+
+Adapters serve meeting, interview, and class modes through the same boundary: return complete source text (or a supported transcript file) plus acquisition metadata so the core parser can derive `source_text`, `segments`, and `no_permission_ranges` (explicitly reported denied/unavailable ranges or `[]` when none). Adapters must:
+
+- Retrieve full subtitles or full ASR text rather than AI minutes, show-note summaries, or clip excerpts; never pass a summary off as `source_text`.
+- Avoid automatic note-vault archiving, fixed personal tags/frontmatter, or intermediate summary/blog/quote deliverables. Those choices belong to the selected mode workflow and operator profile.
+- Preserve speaker labels, timing when available, and denied ranges; never fabricate missing pages or ranges.
+- Leave speaker-heading interpretation (e.g. `speaker_heading_levels` for Markdown interviews) to the core parser.
+
+For interview and class modes, the adapter output feeds `quote-ledger.json` and the light reviewer's `source_text`/`no_permission_ranges` inputs directly; there is no meeting evidence-card requirement in those modes.
+
 ## Meeting-service exports
 
 A meeting-service adapter may export a transcript after operator authorization. For Tencent-compatible JSON, preserve paragraph IDs, speaker fields, start/end times, full text, pagination/completion indicators, and denied ranges. Save the original response separately and pass the JSON to the `tencent_json` parser.

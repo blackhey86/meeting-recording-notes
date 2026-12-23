@@ -9,6 +9,7 @@ import sys
 from .prepare_transcript import (
     DEFAULT_MAX_CHARS,
     DEFAULT_MIN_CHARS,
+    _validate_speaker_heading_levels,
     chunk_segments,
     create_manifest,
     parse_transcript,
@@ -32,10 +33,27 @@ def _write_json(path, value):
     path.write_text(_json_text(value), encoding="utf-8")
 
 
+def _parse_speaker_heading_levels(value):
+    if value is None:
+        return None
+    parts = value.split(",")
+    if not parts or any(not part.strip() for part in parts):
+        raise ValueError("speaker-heading-levels must be comma-separated integers in 1..6")
+    try:
+        levels = [int(part.strip()) for part in parts]
+    except ValueError as exc:
+        raise ValueError("speaker-heading-levels must be comma-separated integers in 1..6") from exc
+    _validate_speaker_heading_levels(levels)
+    return levels
+
+
 def _prepare(args):
     raw_bytes = args.input.read_bytes()
     raw = raw_bytes.decode("utf-8")
-    parsed = parse_transcript(raw, source_format=args.format)
+    levels = _parse_speaker_heading_levels(args.speaker_heading_levels)
+    parsed = parse_transcript(
+        raw, source_format=args.format, speaker_heading_levels=levels
+    )
     normalized = {
         "parsed": parsed,
         "source_sha256": hashlib.sha256(raw_bytes).hexdigest(),
@@ -95,6 +113,8 @@ def _validate_markdown(args):
         require_frontmatter=args.require_frontmatter,
         required_tags=tuple(args.required_tag),
         allowed_sources=tuple(args.allowed_source) if args.allowed_source else None,
+        strict_style=args.strict_style,
+        allow_dash=args.allow_dash,
     )
     sys.stdout.write(_json_text(issues))
     return 1 if issues else 0
@@ -131,6 +151,11 @@ def _build_parser():
     prepare.add_argument("--min-chars", type=int, default=DEFAULT_MIN_CHARS)
     prepare.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS)
     prepare.add_argument("--overlap-segments", type=int, default=1)
+    prepare.add_argument(
+        "--speaker-heading-levels",
+        default=None,
+        help="comma-separated Markdown heading levels (1..6) that name speakers (md only)",
+    )
     prepare.set_defaults(handler=_prepare)
 
     verify = commands.add_parser("verify", help="verify evidence against a transcript")
@@ -148,6 +173,16 @@ def _build_parser():
     markdown.add_argument("--require-frontmatter", action="store_true")
     markdown.add_argument("--required-tag", action="append", default=[])
     markdown.add_argument("--allowed-source", action="append", default=[])
+    markdown.add_argument(
+        "--strict-style",
+        action="store_true",
+        help="enable opt-in style checks (off by default): dashes, emoji, 待确认事项 H2, deep headings",
+    )
+    markdown.add_argument(
+        "--allow-dash",
+        action="store_true",
+        help="allow em/en dashes in body text when --strict-style is enabled",
+    )
     markdown.set_defaults(handler=_validate_markdown)
 
     review = commands.add_parser(
