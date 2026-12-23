@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install package
-        run: python -m pip install setuptools .
+        run: python -m pip install --upgrade "setuptools>=77" .
       - name: Run tests
         run: python -m unittest discover -s tests -v
       - name: CLI smoke test
