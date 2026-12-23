@@ -25,10 +25,19 @@ from .verify_notes import (
 
 
 _MODES = {"interview", "class"}
+_ELLIPSIS_MARK = "\ue000"
 
 
 def _non_empty_str(value):
     return isinstance(value, str) and bool(value.strip())
+
+
+def _normalize_quote_fragment(value):
+    """Normalize like evidence text but preserve ellipsis run lengths verbatim."""
+
+    text = unicodedata.normalize("NFKC", value)
+    text = re.sub(r"\.{2,}", lambda m: _ELLIPSIS_MARK * len(m.group(0)), text)
+    return _normalize_evidence_text(text)
 
 
 def _fragment_text_valid(fragment):
@@ -147,7 +156,7 @@ def verify_quote_ledger(
             return aliases[raw]
         return raw
 
-    segments_ok = isinstance(segments, list)
+    segments_ok = isinstance(segments, list) and bool(segments)
     by_id = {}
     position_of = {}
     norm_texts = []
@@ -169,7 +178,15 @@ def verify_quote_ledger(
                 continue
             by_id[segment["segment_id"]] = segment
             position_of[segment["segment_id"]] = index
-            norm_texts.append(_normalize_evidence_text(segment["text"]))
+            norm_texts.append(_normalize_quote_fragment(segment["text"]))
+
+    candidate_body_compact = None
+    candidate_body_for_scan = ""
+    if isinstance(candidate_markdown, str):
+        non_code_md = "\n".join(_mask_code_fences(candidate_markdown))
+        _, cand_body, _, _, _ = _split_frontmatter(non_code_md)
+        candidate_body_for_scan = cand_body
+        candidate_body_compact = re.sub(r"\s+", "", cand_body)
 
     if not isinstance(ledger, dict) or not isinstance(ledger.get("quotes"), list):
         add("invalid_ledger_schema")
@@ -182,13 +199,13 @@ def verify_quote_ledger(
 
         fragments = item["fragments"]
         expected_display = "…".join(frag["text"].strip() for frag in fragments)
-        actual_display = re.sub(r"…+", "…", item["quote"]).strip()
+        actual_display = item["quote"].strip()
         if actual_display != expected_display:
             add("display_quote_mismatch")
 
         if candidate_markdown is not None and (
-            not isinstance(candidate_markdown, str)
-            or item["quote"] not in candidate_markdown
+            candidate_body_compact is None
+            or re.sub(r"\s+", "", item["quote"]) not in candidate_body_compact
         ):
             add("quote_not_in_candidate")
 
@@ -213,7 +230,7 @@ def verify_quote_ledger(
             if not contiguous:
                 add("segment_ids_not_contiguous")
 
-            nftext = _normalize_evidence_text(frag["text"])
+            nftext = _normalize_quote_fragment(frag["text"])
             mapped_speakers = {mapped_speaker(by_id[sid]) for sid in sids}
             intervals = []
             if contiguous:
@@ -234,19 +251,17 @@ def verify_quote_ledger(
 
     if candidate_markdown is not None and isinstance(candidate_markdown, str):
         ledger_quotes = [
-            re.sub(r"…+", "…", item["quote"]).strip()
+            re.sub(r"\s+", "", item["quote"])
             for item in ledger["quotes"]
             if _quote_item_valid(item)
         ]
-        non_code = "\n".join(_mask_code_fences(candidate_markdown))
-        _, candidate_body, _, _, _ = _split_frontmatter(non_code)
         found_spans = []
-        for match in _CJK_DOUBLE_QUOTE_RE.finditer(candidate_body):
+        for match in _CJK_DOUBLE_QUOTE_RE.finditer(candidate_body_for_scan):
             found_spans.append(match.group(1))
-        for match in _CJK_CORNER_QUOTE_RE.finditer(candidate_body):
+        for match in _CJK_CORNER_QUOTE_RE.finditer(candidate_body_for_scan):
             found_spans.append(match.group(1))
         golden_level = None
-        for line in candidate_body.splitlines():
+        for line in candidate_body_for_scan.splitlines():
             heading = _HEADING_LINE_RE.match(line)
             if heading is not None:
                 level = len(heading.group(1))
@@ -261,9 +276,9 @@ def verify_quote_ledger(
                 if golden is not None:
                     found_spans.append(golden.group(1))
         for span in found_spans:
-            normalized_span = re.sub(r"…+", "…", span).strip()
-            if normalized_span and not any(
-                normalized_span in ledger_quote for ledger_quote in ledger_quotes
+            compact_span = re.sub(r"\s+", "", span)
+            if compact_span and not any(
+                compact_span in ledger_quote for ledger_quote in ledger_quotes
             ):
                 add("unlisted_quote")
                 break
@@ -411,10 +426,11 @@ _BRACKET_PLACEHOLDER_RE = re.compile(
     r"\[(?:\.\.\.|主题|核心概念|受访者|主标题(?:\.\.\.)?|章节(?:\.\.\.)?)\]"
 )
 _STANDALONE_ELLIPSIS_RE = re.compile(r"^\s*(?:……|\.\.\.)\s*$")
-_CJK_DOUBLE_QUOTE_RE = re.compile(r"“([^”\n]+)”")
-_CJK_CORNER_QUOTE_RE = re.compile(r"「([^」\n]+)」")
+_CJK_DOUBLE_QUOTE_RE = re.compile(r"“([^”]+)”")
+_CJK_CORNER_QUOTE_RE = re.compile(r"「([^」]+)」")
 _GOLDEN_ASCII_LINE_RE = re.compile(r'^\s*[-*]\s*"([^"\n]+)"')
 _HEADING_LINE_RE = re.compile(r"^\s{0,3}(#{1,6})[ \t]+(.+?)\s*$")
+_UNCERTAINTY_RE = re.compile(r"【\s*[?？]\s*】|\[\s*[?？]\s*\]|［\s*[?？]\s*］|待核实|待确认")
 
 
 def _mask_code_fences(markdown):
@@ -459,7 +475,7 @@ def validate_light_markdown(markdown, mode, source_kind="transcript"):
     non_code_text = "\n".join(lines)
     _, body, _, _, _ = _split_frontmatter(non_code_text)
 
-    if "【?】" in non_code_text or "[?]" in non_code_text:
+    if _UNCERTAINTY_RE.search(non_code_text):
         add("uncertainty_marker")
     if "<!--" in non_code_text:
         add("html_comment")
@@ -471,7 +487,7 @@ def validate_light_markdown(markdown, mode, source_kind="transcript"):
         or any(_STANDALONE_ELLIPSIS_RE.match(line) for line in non_code_text.splitlines())
     ):
         add("template_placeholder")
-    if _SEGMENT_ID_RE.search(markdown):
+    if _SEGMENT_ID_RE.search(non_code_text):
         add("segment_id_leak")
 
     seen_sections = set()

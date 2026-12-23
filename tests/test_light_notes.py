@@ -76,22 +76,21 @@ class VerifyQuoteLedgerTests(unittest.TestCase):
             ),
         )
 
-    def test_ellipsis_normalization_in_display_quote(self):
+    def test_exact_single_ellipsis_join_required(self):
         ledger = {
             "quotes": [
                 ledger_item(
                     "我们先核对……确认无误后再安排演练。",
                     "林澈",
                     [
-                        ("我们先核对虚构星舟项目的联调环境。", ["md-0001"]),
+                        ("我们先核对", ["md-0001"]),
                         ("确认无误后再安排演练。", ["md-0002"]),
                     ],
                 )
             ]
         }
-        # quote with …… normalizes to …, but fragment 1 text here also includes extra words
-        # Adjust fragment 1 to exact prefix so display matches literal join.
-        ledger["quotes"][0]["fragments"][0]["text"] = "我们先核对"
+        self.assertIn("display_quote_mismatch", self.verify(ledger))
+        ledger["quotes"][0]["quote"] = "我们先核对…确认无误后再安排演练。"
         self.assertEqual([], self.verify(ledger))
 
     def test_display_quote_mismatch(self):

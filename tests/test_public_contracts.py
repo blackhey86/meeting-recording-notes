@@ -18,7 +18,7 @@ import meeting_recording_notes
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_SRC = PROJECT_ROOT / "src" / "meeting_recording_notes"
-EXPECTED_VERSION = "1.1.0"
+EXPECTED_VERSION = "1.1.1"
 FORBIDDEN_PRIVATE_TOKENS = (
     "李传健",
     "power-knowledge-base",

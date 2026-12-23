@@ -9,7 +9,7 @@ Turn a complete lecture/class transcript or user-provided course notes into stud
 - Upstream adapters (audio ASR or subtitle extraction) only retrieve complete source text and metadata. They must not auto-archive to a note library or replace the transcript with a generated summary/blog. Return full text and continue here.
 - Input completeness follows the shared contract: pass `source_text` and `no_permission_ranges` to the reviewer. For `source_kind="provided_notes"`, fidelity and coverage are judged relative to the supplied text, not an external transcript; never add outside textbook facts. Use `speaker_heading_levels` when Markdown headings mark speakers.
 - Homework or tasks explicitly assigned in the source may be recorded faithfully inside a relevant knowledge point or a short homework section, without inventing owners or producing an action-item table.
-- Final deliverables never contain `【?】` or `[?]`; verify or remove uncertain ASR fragments before creating a formal candidate.
+- Final deliverables never contain `【?】`, `[?]`, fullwidth/spaced variants, or `待核实`/`待确认` markers; verify or remove uncertain ASR fragments before creating a formal candidate. In formal candidates use `“…”` or `「…」` only for verbatim quotes entered in `quote-ledger.json` (internal `……` in a fragment stays verbatim; use one `…` only at deletion boundaries); use bold for term emphasis and `《》` for titles.
 
 ## Step 0: Method and metadata
 

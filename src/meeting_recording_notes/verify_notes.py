@@ -58,10 +58,10 @@ _NAMED_PLACEHOLDER_RE = re.compile(
     r"待补充|待填写|待完善|(?<![A-Za-z])(?:TBD|TODO|FIXME)(?![A-Za-z])",
     re.IGNORECASE,
 )
-_LIST_ORDINAL_RE = re.compile(r"^\s{0,3}\d+[.)](?=\s)")
-_HEADING_ORDINAL_RE = re.compile(r"^(#{1,6}[ \t]+)(\d+[.)])(?=\s)")
+_LIST_ORDINAL_RE = re.compile(r"^[ \t]{0,12}\d+[.)](?=\s)")
+_HEADING_ORDINAL_RE = re.compile(r"^([ \t]{0,3}#{1,6}[ \t]+)(\d+[.)])(?=\s)")
 _DEEP_HEADING_RE = re.compile(r"^[ \t]{0,3}#{4,}[ \t]+", re.MULTILINE)
-_EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+_EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u231A-\u231B\u23E9-\u23F3\u23F8-\u23FA\u2600-\u27BF\u2B50\u2B55]")
 _SEGMENT_ID_RE = re.compile(
     r"segment[_ -]?id"
     r"|(?<![A-Za-z0-9_])seg-[A-Za-z0-9_-]+"

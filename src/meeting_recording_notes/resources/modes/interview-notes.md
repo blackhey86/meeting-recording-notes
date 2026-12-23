@@ -28,7 +28,7 @@ Output is a Markdown file by default. If the operator asks for direct chat outpu
 
 ## Step 1: Read and edit for fidelity
 
-Identify guest(s), structure, strong Q&A pairs, and candidate quotes. Remove verbal filler and repetition and smooth syntax without changing stance, meaning, or qualifications. Working drafts may temporarily track questions in run-local notes, but before saving a formal `candidate-vN.md` every uncertain word, number, or quote must be verified or removed. Final candidates contain zero `【?】` or `[?]` markers.
+Identify guest(s), structure, strong Q&A pairs, and candidate quotes. Remove verbal filler and repetition and smooth syntax without changing stance, meaning, or qualifications. Working drafts may temporarily track questions in run-local notes, but before saving a formal `candidate-vN.md` every uncertain word, number, or quote must be verified or removed. Final candidates contain zero uncertainty markers (`【?】`, `[?]`, fullwidth/spaced variants, or `待核实`/`待确认`). In formal candidates, Chinese double quotes `“…”` and corner quotes `「…」` are reserved strictly for verbatim direct quotes: use bold for term emphasis and `《》` for book/work titles.
 
 ## Step 2: Quote ledger and lightweight programmatic gates
 
@@ -52,9 +52,9 @@ Direct quotes (and any heading quoted verbatim from a guest) must be recorded in
 Golden-quote rules:
 
 - Never rewrite text and put quotation marks around it. Only redundant filler may be omitted, marked by a single `…` (not `……` or `...`); each fragment's text inside an omission is unchanged and non-empty.
-- `quote` equals `…`-joined fragment texts. Consecutive `…` are normalized to one `…` when comparing, but deliverables use one `…`. A ledger quote's speaker must be non-empty; unlabelled segments require an explicit `speaker_aliases` mapping.
-- Fragments cite declared contiguous `segment_ids`, stay in source order without overlap, and cannot cross speakers. A single fragment can span adjacent turns from the same mapped speaker.
-- When there are no direct quotes, write `{"quotes": []}`. Passing `candidate_markdown` also flags unlisted `“…”`, `「…」`, and ASCII double-quoted bullet lines under a `金句` heading (`unlisted_quote`); verbatim substrings of a ledger quote are allowed. Quote marks inside code fences are ignored.
+- `quote` must equal the exact join of fragment texts using a single `…` between fragments (display strings are never collapsed; any `……` *inside* a fragment stays verbatim and is verified against the source). Omissions use one `…` only at fragment boundaries. A ledger quote's speaker must be non-empty; unlabelled segments require an explicit `speaker_aliases` mapping.
+- Fragments cite declared contiguous `segment_ids`, stay in source order without overlap, and cannot cross speakers. A single fragment can span adjacent turns from the same mapped speaker. Empty `segments` fails closed.
+- When there are no direct quotes, write `{"quotes": []}`. Passing `candidate_markdown` verifies `quote` appears in non-code body text and flags unlisted `“…”`, `「…」` (including multiline spans), and ASCII double-quoted bullet lines under a `金句` heading (`unlisted_quote`); verbatim substrings of a ledger quote are allowed. Code fences and frontmatter are ignored.
 
 Create an isolated run directory and keep versioned candidates and reports without overwriting earlier versions:
 

@@ -22,7 +22,7 @@ The dispatcher must provide all of the following:
 4. **Voice and preservation:** Interview notes preserve the guest's tone, personality, and distinctive phrasing; questions may be tightened without changing their intent. Class notes preserve core concepts, definitions, derivations, examples, and qualifications.
 5. **Structure:** Interview output follows themes or timeline with clear speaker labels and never turns into meeting decisions or action-item tables. Class output follows the chosen method (Cornell, Outline, QEC, Charting, Flow, with Feynman as an overlay on a primary method) rather than meeting sections.
 6. **Generative explanations and exam labels (class):** Feynman analogies and plain-language explanations carry an inline label such as `Learning aid (AI analogy, not the instructor's example)` and introduce no external facts, numbers, or formulas. Instructor-stated exam focus is distinguished from AI-suggested review hints, which must be marked as AI learning aids rather than official exam scope.
-7. **Zero uncertainty markers:** The final candidate contains no `【?】`, `[?]`, or inline "to be verified" placeholders. Unsupported details were removed or generalized to what the source supports. Temporary markers belong only in a separate working draft.
+7. **Zero uncertainty markers:** The final candidate contains no `【?】`, `[?]`, fullwidth/spaced variants, or inline `待核实`/`待确认` markers. Unsupported details were removed or generalized to what the source supports. Temporary markers belong only in a separate working draft. Chinese `“…”` and `「…」` quotes appear only for verbatim direct quotes present in the quote ledger (terms use bold or `《》`).
 
 ## Output JSON schema
 
