@@ -144,10 +144,10 @@ def validate_evidence_card(card, chunk_id=None):
                 not isinstance(item["quote"], str) or not item["quote"].strip()
             ):
                 issues.append(_schema_issue("invalid_field_type", f"{path}.quote"))
-            if "evidence_status" in item and item["evidence_status"] not in {
-                "pending",
-                "verified",
-            }:
+            if "evidence_status" in item and (
+                not isinstance(item["evidence_status"], str)
+                or item["evidence_status"] not in {"pending", "verified"}
+            ):
                 issues.append(
                     _schema_issue("invalid_evidence_status", f"{path}.evidence_status")
                 )
@@ -157,7 +157,7 @@ def validate_evidence_card(card, chunk_id=None):
                     issues.append(_schema_issue("missing_item_field", f"{path}.status"))
                 else:
                     allowed = {"decided", "superseded"} if category == "decisions" else {"active"}
-                    if item["status"] not in allowed:
+                    if not isinstance(item["status"], str) or item["status"] not in allowed:
                         issues.append(_schema_issue("invalid_status", f"{path}.status"))
             if category == "decisions" and item.get("status") == "superseded":
                 if not isinstance(item.get("superseded_by"), str) or not item.get(
@@ -190,12 +190,24 @@ def validate_independent_review(
     all_anomalies,
     reviewer_id,
     forbidden_reviewer_ids=(),
+    *,
+    expected_source_sha256=None,
 ):
     """Validate independent-review identity, coverage, and artifact bindings."""
 
     if not isinstance(report, dict):
         return [_schema_issue("invalid_review_report", "$")]
     issues = []
+    if expected_source_sha256 is not None:
+        if (
+            not isinstance(expected_source_sha256, str)
+            or not expected_source_sha256.strip()
+        ):
+            issues.append(
+                _schema_issue("invalid_expected_source_sha256", "expected_source_sha256")
+            )
+        elif report.get("source_sha256") != expected_source_sha256:
+            issues.append(_schema_issue("source_hash_mismatch", "source_sha256"))
     required = (
         "pass",
         "findings",
@@ -221,8 +233,19 @@ def validate_independent_review(
         issues.append(_schema_issue("invalid_reviewer_id", "reviewer_id"))
     if actual_reviewer is not None and actual_reviewer != reviewer_id:
         issues.append(_schema_issue("reviewer_id_mismatch", "reviewer_id"))
-    forbidden = set(forbidden_reviewer_ids)
-    if actual_reviewer in forbidden or reviewer_id in forbidden:
+    if (
+        not isinstance(forbidden_reviewer_ids, (list, tuple, set, frozenset))
+        or any(not isinstance(x, str) for x in forbidden_reviewer_ids)
+    ):
+        issues.append(
+            _schema_issue("invalid_forbidden_reviewer_ids", "forbidden_reviewer_ids")
+        )
+        forbidden = set()
+    else:
+        forbidden = set(forbidden_reviewer_ids)
+    if (
+        isinstance(actual_reviewer, str) and actual_reviewer in forbidden
+    ) or (isinstance(reviewer_id, str) and reviewer_id in forbidden):
         issues.append(_schema_issue("forbidden_reviewer", "reviewer_id"))
 
     if "candidate_sha256" in report:
@@ -385,7 +408,11 @@ def validate_independent_review(
             issues.append(_schema_issue("missing_anomaly_disposition", anomaly_id))
             continue
         disposition, reason = dispositions[anomaly_id]
-        if disposition not in {"resolved", "rejected", "accepted_deletion"}:
+        if not isinstance(disposition, str) or disposition not in {
+            "resolved",
+            "rejected",
+            "accepted_deletion",
+        }:
             issues.append(_schema_issue("invalid_anomaly_disposition", anomaly_id))
         if not isinstance(reason, str) or not reason.strip():
             issues.append(_schema_issue("invalid_anomaly_reason", anomaly_id))
@@ -399,10 +426,12 @@ def _normalize_evidence_text(value):
     """Normalize only discourse punctuation and context-dependent whitespace.
 
     Sentence punctuation in Chinese context is ignored so Chinese and English
-    variants can match. Punctuation adjacent to an ASCII letter or digit, plus
-    semantic symbols such as ``#``, ``-``, ``+``, ``/`` and ``%``, remains
-    significant. Whitespace between ASCII word characters is collapsed to one
-    space; whitespace around Chinese text is removed.
+    variants can match. Consecutive dot runs (from ``…``/``……`` after NFKC) are
+    preserved verbatim so ellipsis length cannot silently appear or disappear.
+    Punctuation adjacent to an ASCII letter or digit, plus semantic symbols
+    such as ``#``, ``-``, ``+``, ``/`` and ``%``, remains significant. Whitespace
+    between ASCII word characters is collapsed to one space; whitespace around
+    Chinese text is removed.
     """
 
     if not isinstance(value, str):
@@ -416,6 +445,9 @@ def _normalize_evidence_text(value):
         if char in discourse_punctuation:
             previous = normalized[index - 1] if index else ""
             following = normalized[index + 1] if index + 1 < len(normalized) else ""
+            if char == "." and (previous == "." or following == "."):
+                characters.append(char)
+                continue
             touches_ascii_word = any(
                 neighbor and neighbor.isascii() and neighbor.isalnum()
                 for neighbor in (previous, following)
@@ -453,19 +485,89 @@ def _normalize_evidence_text(value):
     return "".join(result)
 
 
-def locate_quote(quote, segments):
-    """Return source segment IDs containing ``quote`` after normalization.
+def _match_quote_fragments(quote, ordered_items):
+    """Match quote (single segment or single-…-joined fragments) in ordered segments.
 
-    Matching is confined to individual segments; a quote cannot be fabricated
-    by joining unrelated turns. Empty or punctuation-only quotes never match.
+    ``ordered_items`` is a list of ``(segment_id, normalized_text)`` in source order.
+    Returns the list of segment IDs that actually contain the matched fragments
+    (in source order, deduplicated), or ``None`` when not locatable. Same-segment
+    adjacent fragments must skip at least one normalized character.
     """
 
+    if not isinstance(quote, str):
+        return None
     normalized_quote = _normalize_evidence_text(quote)
-    if (
-        not normalized_quote
-        or not any(char.isalnum() for char in normalized_quote)
-        or not isinstance(segments, list)
-    ):
+    if not normalized_quote or not any(char.isalnum() for char in normalized_quote):
+        return None
+    parts = re.split(r"(?<!…)…(?!…)", quote)
+    if len(parts) < 2:
+        for segment_id, norm_text in ordered_items:
+            if normalized_quote in norm_text:
+                return [segment_id]
+        return None
+
+    fragments_norm = []
+    for part in parts:
+        nf = _normalize_evidence_text(part)
+        if not nf or not any(char.isalnum() for char in nf):
+            return None
+        fragments_norm.append(nf)
+
+    seg_idx = 0
+    prev_seg_idx = -1
+    prev_end = 0
+    hit_ids = set()
+    for fn in fragments_norm:
+        matched = False
+        for j in range(seg_idx, len(ordered_items)):
+            start_at = prev_end if j == seg_idx else 0
+            pos = ordered_items[j][1].find(fn, start_at)
+            while pos != -1 and j == prev_seg_idx and pos == prev_end:
+                pos = ordered_items[j][1].find(fn, pos + 1)
+            if pos != -1:
+                seg_idx = j
+                prev_seg_idx = j
+                prev_end = pos + len(fn)
+                hit_ids.add(ordered_items[j][0])
+                matched = True
+                break
+        if not matched:
+            return None
+    return [sid for sid, _ in ordered_items if sid in hit_ids]
+
+
+def locate_quote(quote, segments, *, allow_multi_fragment=False):
+    """Return source segment IDs containing ``quote`` after normalization.
+
+    By default matching is confined to individual segments so legacy callers
+    keep single-segment semantics. Pass ``allow_multi_fragment=True`` to locate
+    verbatim fragments joined by a single ``…`` across the supplied segments in
+    source order without overlap (returning the matched segment IDs). Empty or
+    punctuation-only quotes never match.
+    """
+
+    if not isinstance(segments, list):
+        return []
+    if allow_multi_fragment:
+        ordered_items = []
+        for segment in segments:
+            if not isinstance(segment, dict):
+                continue
+            segment_id = segment.get("segment_id")
+            text = segment.get("text")
+            if isinstance(segment_id, str) and segment_id and isinstance(text, str):
+                ordered_items.append((segment_id, _normalize_evidence_text(text)))
+        matched = _match_quote_fragments(quote, ordered_items)
+        if matched is None:
+            return []
+        result = []
+        for sid in matched:
+            if sid not in result:
+                result.append(sid)
+        return result
+
+    normalized_quote = _normalize_evidence_text(quote)
+    if not normalized_quote or not any(char.isalnum() for char in normalized_quote):
         return []
     matches = []
     seen = set()
@@ -482,7 +584,7 @@ def locate_quote(quote, segments):
 
 
 def _segment_ids(item):
-    """Read both the singular test fixture and plural production field."""
+    """Read plural ``segment_ids`` (preferred) or singular fixture ``segment_id``."""
 
     values = []
     if "segment_ids" in item:
@@ -491,7 +593,7 @@ def _segment_ids(item):
             values.extend(raw)
         elif raw is not None:
             values.append(raw)
-    if "segment_id" in item:
+    elif "segment_id" in item:
         values.append(item.get("segment_id"))
     result = []
     for value in values:
@@ -641,18 +743,20 @@ def _validate_item_evidence(
         anomalies.append(_anomaly("missing_quote", category, item))
         return None
 
-    cited_segments = [segments_by_id[segment_id] for segment_id in cited_ids]
-    if not any(
-        normalized_quote in source_metadata[segment_id]["normalized_text"]
-        for segment_id in cited_ids
-    ):
-        anomalies.append(
-            _anomaly(
-                "quote_not_found", category, item, segment_ids=list(cited_ids)
-            )
-        )
-        return None
-    return cited_segments
+    cited_id_set = set(cited_ids)
+    ordered_items = [
+        (segment_id, source_metadata[segment_id]["normalized_text"])
+        for segment_id in segments_by_id
+        if segment_id in cited_id_set
+    ]
+    matched_ids = _match_quote_fragments(quote, ordered_items)
+    if matched_ids:
+        return [segments_by_id[segment_id] for segment_id in matched_ids]
+
+    anomalies.append(
+        _anomaly("quote_not_found", category, item, segment_ids=list(cited_ids))
+    )
+    return None
 
 
 def _clear_unsupported_action_fields(
@@ -705,9 +809,10 @@ def _index_source_segments(segments, anomalies):
             and isinstance(segment.get("text"), str)
             and bool(segment.get("text").strip())
         )
-        duplicate = valid and segment_id in segments_by_id
-        if valid and not duplicate and segment_id not in invalid_ids:
-            segments_by_id[segment_id] = segment
+        duplicate = valid and segment_id.strip() in segments_by_id
+        clean_id = segment_id.strip() if isinstance(segment_id, str) else None
+        if valid and not duplicate and clean_id not in invalid_ids:
+            segments_by_id[clean_id] = dict(segment, segment_id=clean_id)
             continue
         anomalies.append(
             {
@@ -717,9 +822,9 @@ def _index_source_segments(segments, anomalies):
                 "position": position,
             }
         )
-        if isinstance(segment_id, str):
-            invalid_ids.add(segment_id)
-            segments_by_id.pop(segment_id, None)
+        if clean_id is not None:
+            invalid_ids.add(clean_id)
+            segments_by_id.pop(clean_id, None)
     source_metadata = {
         segment_id: {
             "normalized_text": _normalize_evidence_text(segment["text"]),
@@ -805,8 +910,21 @@ def verify_notes(notes, segments):
     if not isinstance(segments, list):
         raise TypeError("segments must be a list")
 
-    sanitized = copy.deepcopy(notes)
-    anomalies = []
+    sanitized = {
+        key: copy.deepcopy(value)
+        for key, value in notes.items()
+        if key in _NOTE_CATEGORIES
+    }
+    anomalies = [
+        {
+            "type": "invalid_notes_schema",
+            "category": key,
+            "item_id": None,
+            "path": key,
+        }
+        for key in notes
+        if key not in _NOTE_CATEGORIES
+    ]
     duplicate_item_ids = _duplicate_note_item_ids(sanitized)
     valid_superseded, invalid_superseded = _supersession_states(
         sanitized.get("decisions"), anomalies
@@ -815,54 +933,49 @@ def verify_notes(notes, segments):
 
     for category, candidate_items in list(sanitized.items()):
         if not isinstance(candidate_items, list):
-            if category in _NOTE_CATEGORIES:
-                anomalies.append(
-                    {
-                        "type": "invalid_notes_schema",
-                        "category": category,
-                        "item_id": None,
-                        "path": category,
-                    }
-                )
-                sanitized[category] = []
+            anomalies.append(
+                {
+                    "type": "invalid_notes_schema",
+                    "category": category,
+                    "item_id": None,
+                    "path": category,
+                }
+            )
+            sanitized[category] = []
             continue
         retained = []
         for item in candidate_items:
             if not isinstance(item, dict):
-                if category in _NOTE_CATEGORIES:
-                    anomalies.append(
-                        {
-                            "type": "invalid_item_schema",
-                            "category": category,
-                            "item_id": None,
-                        }
-                    )
-                    continue
-                retained.append(item)
+                anomalies.append(
+                    {
+                        "type": "invalid_item_schema",
+                        "category": category,
+                        "item_id": None,
+                    }
+                )
                 continue
-            if category in _NOTE_CATEGORIES:
-                schema_fields = _item_schema_issues(item, category)
-                if schema_fields:
-                    anomalies.append(
-                        _anomaly(
-                            "invalid_item_schema",
-                            category,
-                            item,
-                            fields=schema_fields,
-                        )
+            schema_fields = _item_schema_issues(item, category)
+            if schema_fields:
+                anomalies.append(
+                    _anomaly(
+                        "invalid_item_schema",
+                        category,
+                        item,
+                        fields=schema_fields,
                     )
-                    if {"segment_id", "segment_ids"} & set(schema_fields):
-                        for segment_id in _segment_ids(item):
-                            if not isinstance(segment_id, str) or segment_id not in segments_by_id:
-                                anomalies.append(
-                                    _anomaly(
-                                        "unknown_segment_id",
-                                        category,
-                                        item,
-                                        segment_id=segment_id,
-                                    )
+                )
+                if {"segment_id", "segment_ids"} & set(schema_fields):
+                    for segment_id in _segment_ids(item):
+                        if not isinstance(segment_id, str) or segment_id not in segments_by_id:
+                            anomalies.append(
+                                _anomaly(
+                                    "unknown_segment_id",
+                                    category,
+                                    item,
+                                    segment_id=segment_id,
                                 )
-                    continue
+                            )
+                continue
 
             if category in _STATUS_FORBIDDEN_CATEGORIES and "status" in item:
                 anomalies.append(_anomaly("unexpected_status", category, item))
@@ -1043,6 +1156,59 @@ def _metadata_text_values(value):
         yield str(value)
 
 
+def _metadata_source_texts(metadata):
+    """Collect only authoritative metadata strings for number/date verification.
+
+    Free-form explanation fields (e.g. ``user_raw``, ``unanswered``, URL query
+    strings, unknown metadata keys) are excluded so negated or unconfirmed
+    numbers cannot leak into the allowlist.
+    """
+
+    if not isinstance(metadata, dict):
+        return []
+    values = []
+    for key in ("meeting_name", "title", "date", "source"):
+        if isinstance(metadata.get(key), str):
+            values.append(metadata[key])
+    date_resolution = metadata.get("date_resolution")
+    if isinstance(date_resolution, dict):
+        for value in date_resolution.values():
+            if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip()):
+                values.append(value.strip())
+
+    def collect_confirmed(node):
+        if isinstance(node, dict):
+            confirmed = node.get("confirmed_value")
+            if isinstance(confirmed, str) and confirmed.strip():
+                values.append(confirmed)
+            elif isinstance(confirmed, list):
+                values.extend(v for v in confirmed if isinstance(v, str) and v.strip())
+            for child in node.values():
+                collect_confirmed(child)
+        elif isinstance(node, list):
+            for child in node:
+                collect_confirmed(child)
+
+    collect_confirmed(metadata.get("user_adjudication"))
+    return values
+
+
+def _chinese_ordinals(count):
+    digits = "零一二三四五六七八九"
+    result = []
+    for n in range(1, count + 1):
+        if n < 10:
+            text = digits[n]
+        elif n == 10:
+            text = "十"
+        elif n < 20:
+            text = "十" + digits[n % 10]
+        else:
+            text = digits[n // 10] + "十" + (digits[n % 10] if n % 10 else "")
+        result.append(text)
+    return result
+
+
 def _frontmatter_tags(value):
     if isinstance(value, list):
         return {str(item).strip() for item in value}
@@ -1214,6 +1380,9 @@ def validate_markdown(
         add("template_residue")
     if _SEGMENT_ID_RE.search(markdown):
         add("segment_id_leak")
+    if segments is not None and not isinstance(segments, list):
+        add("invalid_segments")
+        segments = None
     if segments is not None:
         source_numbers = set()
         source_dates = set()
@@ -1222,7 +1391,7 @@ def validate_markdown(
         for segment in segments:
             if isinstance(segment, dict):
                 source_values.append(segment.get("text"))
-        source_values.extend(_metadata_text_values(metadata))
+        source_values.extend(_metadata_source_texts(metadata))
         for value in source_values:
             source_numbers.update(_decimal_numbers(value))
             dates, documents, _, _ = _structured_final_values(value)
@@ -1238,8 +1407,29 @@ def validate_markdown(
         if not body_documents.issubset(source_documents):
             add("unexpected_final_document_number")
         numeric_text = unicodedata.normalize("NFKC", body)
+        num_lines = numeric_text.split("\n")
         masked_lines = []
-        for line in numeric_text.split("\n"):
+        ordinal_table = False
+        for idx, line in enumerate(num_lines):
+            is_table_line = line.lstrip().startswith("|")
+            is_new_header = (
+                is_table_line
+                and idx + 1 < len(num_lines)
+                and _is_table_separator(num_lines[idx + 1])
+            )
+            if is_new_header:
+                cells = _table_cells(line)
+                ordinal_table = bool(cells and cells[0].strip() in {"#", "序号"})
+            elif not is_table_line:
+                ordinal_table = False
+            if ordinal_table and not is_new_header and is_table_line:
+                m_cell = re.match(r"^[ \t]*\|[ \t]*(\d+)[ \t]*\|", line)
+                if m_cell and not (1900 <= int(m_cell.group(1)) <= 2099):
+                    line = (
+                        line[: m_cell.start(1)]
+                        + " " * len(m_cell.group(1))
+                        + line[m_cell.end(1):]
+                    )
             line = _LIST_ORDINAL_RE.sub(lambda m: " " * len(m.group(0)), line)
             line = _HEADING_ORDINAL_RE.sub(
                 lambda m: m.group(1) + " " * len(m.group(2)), line
@@ -1256,14 +1446,24 @@ def validate_markdown(
             add("prohibited_dash")
         if _EMOJI_RE.search(markdown):
             add("prohibited_emoji")
+        cn_sequence = []
         for line in body.splitlines():
             heading = _HEADING_RE.match(line)
             if heading is not None and len(heading.group(1)) == 2:
-                title = re.sub(r"[ \t]+#+[ \t]*$", "", heading.group(2)).strip()
-                title = re.sub(r"^[0-9]+[.、][ \t]*", "", title)
-                if title == "待确认事项":
+                raw_title = re.sub(r"[ \t]+#+[ \t]*$", "", heading.group(2)).strip()
+                title = unicodedata.normalize("NFKC", raw_title)
+                m_cn = re.match(r"^([一二三四五六七八九十]+)、", title)
+                if m_cn:
+                    cn_sequence.append(m_cn.group(1))
+                stripped_title = re.sub(
+                    r"^(?:[0-9]+[.、)]|[一二三四五六七八九十百〇零]+[.、)]|[（(][一二三四五六七八九十百〇零]+[)）])[ \t]*",
+                    "",
+                    title,
+                )
+                if stripped_title == "待确认事项":
                     add("forbidden_section")
-                    break
+        if cn_sequence and cn_sequence != _chinese_ordinals(len(cn_sequence)):
+            add("section_ordinal_gap")
         if _DEEP_HEADING_RE.search(body):
             add("excessive_heading_depth")
 

@@ -18,13 +18,12 @@ import meeting_recording_notes
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_SRC = PROJECT_ROOT / "src" / "meeting_recording_notes"
-EXPECTED_VERSION = "1.1.1"
-FORBIDDEN_PRIVATE_TOKENS = (
-    "李传健",
-    "power-knowledge-base",
-    "speech-recording-digest",
-    "/Users/leejames",
-    "Vault/学习笔记",
+EXPECTED_VERSION = "1.2.0"
+FORBIDDEN_PRIVATE_PATTERNS = (
+    re.compile(r"/Use" r"rs/[^/\s'\"]+/"),
+    re.compile(r"\.he" r"rmes[/\\]"),
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),
 )
 
 
@@ -38,7 +37,7 @@ def resource_markdown_files():
 
 
 class VersionConsistencyTests(unittest.TestCase):
-    def test_three_version_declarations_match_and_equal_1_1_0(self):
+    def test_three_version_declarations_match_and_equal_expected_version(self):
         pyproject = (PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8")
         skill = (PROJECT_ROOT / "SKILL.md").read_text(encoding="utf-8")
         project_match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject, re.M)
@@ -194,15 +193,34 @@ class ModeAndPromptContractTests(unittest.TestCase):
             self.assertIn(method, class_text)
         self.assertIn("mermaid", class_text)
 
-    def test_public_docs_have_no_private_identifiers(self):
+    def test_public_docs_have_no_private_patterns(self):
         targets = [PROJECT_ROOT / "SKILL.md", PROJECT_ROOT / "README.md", PROJECT_ROOT / "README.zh-CN.md"]
         targets.extend(PACKAGE_SRC.glob("resources/**/*.md"))
         targets.extend((PROJECT_ROOT / "docs").glob("*.md"))
         for path in targets:
             text = path.read_text(encoding="utf-8")
-            for token in FORBIDDEN_PRIVATE_TOKENS:
-                with self.subTest(path=str(path), token=token):
-                    self.assertNotIn(token, text)
+            for pattern in FORBIDDEN_PRIVATE_PATTERNS:
+                with self.subTest(path=str(path), pattern=pattern.pattern):
+                    self.assertIsNone(pattern.search(text))
+
+    def test_python_source_and_test_files_contain_no_private_patterns(self):
+        targets = list(PACKAGE_SRC.glob("**/*.py"))
+        targets.extend((PROJECT_ROOT / "tests").glob("*.py"))
+        for path in targets:
+            text = path.read_text(encoding="utf-8")
+            for pattern in FORBIDDEN_PRIVATE_PATTERNS:
+                with self.subTest(path=str(path), pattern=pattern.pattern):
+                    self.assertIsNone(pattern.search(text))
+
+    def test_forbidden_patterns_catch_synthetic_violations(self):
+        samples = (
+            "/" + "Users" + "/someuser/file",
+            "C:" + "\\" + ".hermes" + "\\" + "config",
+            "gh" + "p_" + "A" * 24,
+        )
+        for sample in samples:
+            with self.subTest(sample_kind=sample[:4]):
+                self.assertTrue(any(p.search(sample) for p in FORBIDDEN_PRIVATE_PATTERNS))
 
     def test_overlap_dedup_keys_use_segment_ids_not_fragment_offsets(self):
         skill = (PROJECT_ROOT / "SKILL.md").read_text(encoding="utf-8")

@@ -37,7 +37,7 @@ Every non-action item uses:
   "id": "stable-unique-item-id",
   "text": "Faithful, specific statement",
   "segment_ids": ["direct-source-id"],
-  "quote": "Continuous text from one cited segment",
+  "quote": "Continuous text from one cited segment, or verbatim fragments joined by one …",
   "evidence_status": "pending"
 }
 ```
@@ -54,7 +54,7 @@ Each action uses:
   "due": "Explicit time expression or empty string",
   "dependency": "Explicit dependency or empty string",
   "segment_ids": ["direct-source-id"],
-  "quote": "Continuous text from one cited segment",
+  "quote": "Continuous text from one cited segment, or verbatim fragments joined by one …",
   "evidence_status": "pending",
   "status": "active"
 }
@@ -64,7 +64,7 @@ All seven arrays are required even when empty. A complete card with empty arrays
 
 ## Rules
 
-1. **Support the whole item.** `quote` must be continuous text inside one segment listed in `segment_ids`. Do not join segments, paraphrase the quote, or add omitted words. Every actor, action, number, unit, time, condition, negation, and attribution in `text` must be supported by that quote. Narrow or split the item if support is partial.
+1. **Support the whole item.** By default use continuous verbatim text inside one cited segment. When summarizing a dispersed point, you may join several verbatim fragments with a **single `…`** (one ellipsis character): each fragment must be nonempty (containing letters or digits), appear inside one declared `segment_ids` segment, and be located in source order without overlap (adjacent fragments in the same segment must be separated by at least one non-punctuation character after normalization). Use `…` only at join boundaries; internal `……` runs must keep their exact original length. Do not paraphrase inside `quote`. Numbers in `text` and action `owner`/`due`/`dependency` are verified **only against the segments actually matched by the quote**—adding unrelated `segment_ids` cannot lend numbers or names. Every other actor, action, condition, negation, and attribution must also be supported. Narrow or split the item if support is partial.
 2. **Do not infer unknowns.** Preserve speaker labels literally. Do not infer identity, seniority, owner, deadline, dependency, or organization from turn order, titles, or common sense.
 3. **Separate proposals from decisions.** Suggestions, options, hypotheses, examples, and questions are not approvals. Use `decisions` only for explicit agreement, approval, or later adoption.
 4. **Separate requirements from actions.** Use `leadership_requirements` only for explicitly attributed requirements or constraints. Use `actions` for explicit future commitments or assignments; completed work, current capabilities, routine duties, and general status belong in `facts`.
@@ -75,4 +75,4 @@ All seven arrays are required even when empty. A complete card with empty arrays
 9. **Audit coverage before returning.** Review every segment, including numeric and conditional statements. Distinguish procedural speech from substantive omissions. An empty card must reflect an actual full-chunk review.
 10. **Return valid JSON.** IDs must be nonempty and unique, cited IDs must exist in the input, and quotes must be nonempty.
 
-The orchestrator must run `validate_evidence_card(card, chunk_id)` and then `verify_notes`; neither step may be replaced by this prompt.
+Prioritize explicit rulings and agreed options, material resource/budget or cross-team coordination, and explicitly assigned side tasks, not only headline topics. When parallel extractors produce cards for different chunks, item `id` values may collide across chunks: the orchestrator must assign a chunk prefix (and update `superseded_by` links) so `id` values are globally unique before merging, then deduplicate by `(category, text, segment_ids, quote)`. Pass `locate_quote(..., allow_multi_fragment=True)` when diagnosing multi-fragment quotes interactively (default `False` keeps single-segment lookup). The orchestrator must run `validate_evidence_card(card, chunk_id)` and then `verify_notes`; neither step may be replaced by this prompt.

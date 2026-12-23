@@ -148,6 +148,13 @@ python3 -m py_compile src/meeting_recording_notes/*.py
 
 安装后可直接运行 `python -m unittest discover -s tests -v`，无需再设置导入路径。测试和 fixtures 只使用虚构材料。
 
+## 1.2.0 更新说明
+
+- 多片段引文支持：`quote` 可用单个 `…` 拼接多个逐字片段，并在声明的 `segment_ids` 内按原文顺序定位；数字和待办负责人/期限/依赖只按实际命中片段所在段反查，多挂无关段不再提供豁免。
+- 复审与元数据加固：新增可选 `expected_source_sha256` 来源哈希绑定；`forbidden_reviewer_ids` 类型强校验失败关闭（禁止字符串退化为单字集合）；metadata 数字/日期豁免收窄到基础字段、`date_resolution` 纯 ISO 日期与 `confirmed_value`；不可哈希异常字段改为报 schema 问题而非抛异常。
+- 输入解析与 CLI 修复：支持 SRT BOM 与多块间多空行；非对话纯文本可选 `expect_speaker_labels=False`；显式拒绝未翻页腾讯 `more: true` 与纯空白 ID；CLI 在 JSON 读取入口拒绝非有限浮点溢出。
+- 可读性与成稿/复审规则：成稿完整句子优先于过度压缩，禁止在正文插入溯源考证括号；扩展可选 `strict_style` 下的禁用标题前缀与中文序号连续性检查。公开默认 profile（`strict_style=False`、行动项 pipe 表格 em dash 缺失值、标签与来源可配置）保持不变。
+
 ## 设计参考
 
 公开工作流参考，以及分离确定性质量门和语义质量门的理由，见 [docs/design-rationale.md](docs/design-rationale.md)。本项目没有复制上游项目代码。

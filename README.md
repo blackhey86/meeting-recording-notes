@@ -148,6 +148,13 @@ python3 -m py_compile src/meeting_recording_notes/*.py
 
 After installation, `python -m unittest discover -s tests -v` runs the same suite without the import-path prefix. Tests and fixtures use fictional material only.
 
+## What is new in 1.2.0
+
+- Multi-fragment `quote` support: several verbatim fragments joined by one `…` are located in source order within declared `segment_ids`, while number and action owner/due/dependency checks look only at the segments actually matched by the quote.
+- Review and metadata hardening: optional `expected_source_sha256` source-hash binding, fail-closed `forbidden_reviewer_ids` type checks (no bare-string set collapse), `date_resolution`/`confirmed_value`-scoped metadata number exemptions, and unhashable-input schema checks instead of exceptions.
+- Input and CLI parsing fixes: SRT BOM and multi-blank-line handling, opt-in `expect_speaker_labels=False` for non-dialogue plain text, explicit rejection of unfetched Tencent `more: true` and whitespace-only IDs, and CLI entry-point rejection of non-finite float overflow.
+- Readability and synthesis/review prompt rules: complete sentences over aggressive compression, no provenance meta-commentary parentheticals in final notes, and opt-in strict-style ordinal-gap/prefix checks. The public default profile (`strict_style=False`, pipe action table with em dash placeholders, configurable tags/sources) is unchanged.
+
 ## Design references
 
 Public workflow references and the rationale for separating deterministic and semantic gates are listed in [docs/design-rationale.md](docs/design-rationale.md). No upstream project code is copied.

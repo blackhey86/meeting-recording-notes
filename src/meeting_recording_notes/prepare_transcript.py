@@ -42,7 +42,7 @@ def _split_speaker(text):
     return speaker, body
 
 
-def _parse_plain(raw, source_format):
+def _parse_plain(raw, source_format, expect_speaker_labels=None):
     content_lines = []
     for line in raw.splitlines():
         stripped = line.strip()
@@ -51,7 +51,9 @@ def _parse_plain(raw, source_format):
         content_lines.append(line)
 
     matches = [_SPEAKER_RE.fullmatch(line) for line in content_lines]
-    if any(matches):
+    if expect_speaker_labels is True and not all(matches):
+        raise ValueError("Speaker-labelled transcript contains unlabelled lines")
+    if expect_speaker_labels is not False and any(matches):
         segments = []
         for match in matches:
             if match is None:
@@ -122,13 +124,15 @@ def _parse_timeline(line, source_format):
 
 def _parse_subtitles(raw, source_format):
     normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
-    if source_format == "vtt" and normalized.startswith("\ufeff"):
+    if normalized.startswith("\ufeff"):
         normalized = normalized[1:]
     blocks = re.split(r"\n[ \t]*\n", normalized)
     segments = []
     for block in blocks:
         lines = block.split("\n")
-        if not any(line.strip() for line in lines):
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        if not lines:
             continue
         first = lines[0].strip()
         if source_format == "vtt":
@@ -264,6 +268,8 @@ def _parse_tencent(raw):
 
     minutes = payload.get("minutes") if isinstance(payload.get("minutes"), dict) else {}
     for container in (payload, minutes):
+        if container.get("more") is True:
+            raise ValueError("Tencent transcript JSON has additional transcript pages")
         if (
             "is_transcripts_complete" in container
             and container["is_transcripts_complete"] is not True
@@ -397,19 +403,21 @@ def _parse_md_by_speaker_headings(raw, levels):
     return segments
 
 
-def parse_transcript(raw, source_format, speaker_heading_levels=None):
+def parse_transcript(raw, source_format, speaker_heading_levels=None, *, expect_speaker_labels=None):
     """Return ``source_text``, normalized ``segments`` and permission ranges.
 
     ``source_text`` is always the exact input string. Invalid, empty, or
     unparseable input raises :class:`ValueError` rather than returning no work.
-    For ``md`` input, ``speaker_heading_levels`` optionally selects which ATX
-    heading levels set the current speaker; other headings keep it unchanged.
+    ``expect_speaker_labels=False`` (plain txt/md only) forces unlabelled
+    paragraph parsing so non-dialogue notes containing ``：`` are not misread.
     """
 
     if not isinstance(raw, str):
         raise ValueError("Transcript input must be a string")
     if not raw.strip():
         raise ValueError("Transcript input is empty")
+    if expect_speaker_labels is not None and not isinstance(expect_speaker_labels, bool):
+        raise ValueError("expect_speaker_labels must be a boolean or None")
     if not isinstance(source_format, str):
         raise ValueError("source_format must be a string")
     normalized_format = source_format.strip().lower()
@@ -424,12 +432,20 @@ def parse_transcript(raw, source_format, speaker_heading_levels=None):
         levels = _validate_speaker_heading_levels(speaker_heading_levels)
     else:
         levels = None
+    if expect_speaker_labels is not None and (
+        normalized_format not in {"txt", "md"} or levels is not None
+    ):
+        raise ValueError(
+            "expect_speaker_labels is only valid for plain txt/md without speaker_heading_levels"
+        )
 
     if normalized_format in {"txt", "md"}:
         if normalized_format == "md" and levels is not None:
             segments = _parse_md_by_speaker_headings(raw, levels)
         else:
-            segments = _parse_plain(raw, normalized_format)
+            segments = _parse_plain(
+                raw, normalized_format, expect_speaker_labels=expect_speaker_labels
+            )
         ranges = []
     elif normalized_format in {"srt", "vtt"}:
         segments = _parse_subtitles(raw, normalized_format)
@@ -549,7 +565,7 @@ def chunk_segments(
         segment_id = segment["segment_id"]
         speaker = segment["speaker"]
         text = segment["text"]
-        if not isinstance(segment_id, str) or not segment_id:
+        if not isinstance(segment_id, str) or not segment_id.strip():
             raise ValueError(f"Segment {position} has an invalid segment_id")
         if segment_id in seen_ids:
             raise ValueError(f"Duplicate segment_id: {segment_id!r}")
@@ -621,7 +637,7 @@ def create_manifest(chunks):
                 f"Chunk {position} is missing fields: {', '.join(sorted(missing))}"
             )
         chunk_id = chunk["chunk_id"]
-        if not isinstance(chunk_id, str) or not chunk_id:
+        if not isinstance(chunk_id, str) or not chunk_id.strip():
             raise ValueError(f"Chunk {position} has an invalid chunk_id")
         if chunk_id in seen_ids:
             raise ValueError(f"Duplicate chunk_id: {chunk_id!r}")
@@ -651,7 +667,7 @@ def _validated_manifest_chunks(manifest):
                 f"{position} is missing fields: {', '.join(sorted(missing))}"
             )
         chunk_id = chunk["chunk_id"]
-        if not isinstance(chunk_id, str) or not chunk_id:
+        if not isinstance(chunk_id, str) or not chunk_id.strip():
             raise ValueError(f"Manifest chunk {position} has an invalid chunk_id")
         if chunk_id in seen_ids:
             raise ValueError(f"Duplicate manifest chunk_id: {chunk_id!r}")

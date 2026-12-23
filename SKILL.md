@@ -1,7 +1,7 @@
 ---
 name: meeting-recording-notes
 description: "Use when turning complete meeting, interview, or class transcripts (or provided class notes) into source-grounded notes with deterministic checks and independent review."
-version: 1.1.1
+version: 1.2.0
 ---
 
 # Meeting Recording Notes
@@ -105,7 +105,7 @@ Optional `--min-chars`, `--max-chars`, and `--overlap-segments` control chunking
 
 ### 2. Extract and audit every chunk
 
-Give one chunk and the evidence-extraction prompt to an extractor. Record its ID. Require the exact seven-category card schema, direct source IDs, continuous single-segment quotes, explicit states, and empty owner/due/dependency when unknown.
+Give one chunk and the evidence-extraction prompt to an extractor. Record its ID. Require the exact seven-category card schema, direct source IDs, verbatim quotes (continuous single-segment text or multiple verbatim fragments joined by one `…` located in order within declared `segment_ids`), explicit states, and empty owner/due/dependency when unknown (owner, due, dependency, and numbers are verified only against segments actually matched by the quote). When merging cards from parallel extractors, prefix item `id` values per chunk (and update `superseded_by` links) so `id` values are globally unique before merging.
 
 Run `validate_evidence_card(card, chunk_id)`. Mark the chunk `succeeded` only when the card exists and returns `[]`; otherwise mark `failed`. Resume only pending/failed chunks and block synthesis until all succeed.
 
@@ -148,7 +148,7 @@ meeting-notes validate-markdown <RUN_DIR>/candidate.md --strict-style
 meeting-notes validate-markdown <RUN_DIR>/candidate.md --strict-style --allow-dash
 ```
 
-`--strict-style` reports `prohibited_dash` for body `—`/`–` (unless `--allow-dash` is set), `prohibited_emoji`, `forbidden_section` for an exact level-2 `待确认事项` heading (including numbered `## N. 待确认事项`, not level-3 or `待确认事项汇总`), and `excessive_heading_depth` for headings level 4 and deeper. Number back-checking masks only line-leading ordered-list and ATX-heading ordinals, never numbers inside sentence text.
+`--strict-style` reports `prohibited_dash` for body `—`/`–` (unless `--allow-dash` is set), `prohibited_emoji`, `forbidden_section` for an exact level-2 `待确认事项` heading after NFKC normalization and stripping a leading numeric or Chinese ordinal prefix (not level-3 or `待确认事项汇总`), `section_ordinal_gap` for non-consecutive Chinese-numbered level-2 headings (such as `一、` followed by `三、`), and `excessive_heading_depth` for headings level 4 and deeper. Number back-checking masks line-leading list/heading ordinals plus the first numeric column of pipe tables headed by `#` or `序号` with a separator row (never years 1900–2099 or unseparated pseudo-headers); metadata number/date exemptions come only from the narrow allowlist described in `docs/output-template.md`.
 
 The Python API also accepts `file_name`. Before saving, call `validate_markdown(candidate, segments=segments, metadata=metadata, require_frontmatter=True, file_name=<TARGET_FILENAME>)` with the selected profile and require `[]`. Under `require_frontmatter` the gate enforces the strict five-key frontmatter set (reporting `duplicate_frontmatter_field` for repeated keys), the single level-1 heading, the single `会议信息` section and its `议题` line, and `meeting_name_mismatch` for name or structure conflicts. Metadata conflicts report `frontmatter_metadata_mismatch`.
 
@@ -156,7 +156,7 @@ The Python API also accepts `file_name`. Before saving, call `validate_markdown(
 
 Assign a reviewer ID different from every extractor and writer ID and record all participants. Supply the independent-review prompt, full transcript, all evidence cards, sanitized notes, candidate, manifest, deterministic results, and full anomaly history. The reviewer checks semantic fidelity, completeness, classification, attribution, style, and every chunk. A reference note is for style only, never facts.
 
-The report must bind the current candidate SHA-256, cover exactly all chunks, confirm empty evidence where applicable, and dispose of every historical anomaly. Any candidate edit invalidates the review.
+The report must bind the current candidate SHA-256, cover exactly all chunks, confirm empty evidence where applicable, and dispose of every historical anomaly. Any candidate edit invalidates the review. For source binding as well, include `source_sha256` in the report and pass `expected_source_sha256` to `validate_independent_review` in Python. Reviewers must also enforce readability: reject telegraphic fragments or shorthand labels as blocking findings with fluent replacement sentences, and never demand provenance parentheticals inside the note.
 
 ```console
 meeting-notes validate-review <REPORT_JSON> \

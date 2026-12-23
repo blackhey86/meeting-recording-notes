@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -23,6 +24,13 @@ from .verify_notes import (
 
 def _reject_json_constant(constant):
     raise ValueError(f"Invalid JSON constant: {constant}")
+
+
+def _parse_finite_float(value):
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError(f"Non-finite JSON number: {value}")
+    return parsed
 
 
 def _json_text(value):
@@ -74,7 +82,9 @@ def _prepare(args):
 
 def _read_json(path):
     return json.loads(
-        path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+        parse_float=_parse_finite_float,
     )
 
 

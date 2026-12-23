@@ -14,10 +14,13 @@ Write a readable, sufficiently detailed whole-meeting note in the language reque
 4. Preserve material facts, numbers, dates, identifiers, disagreements, limitations, negation, uncertainty, and later corrections. Remove repetition and procedural filler without compressing away substance.
 5. Distinguish facts, proposals, decisions, explicitly attributed requirements, actions, and open questions. A suggestion is not a decision, a question is not a deployment, and an example is not an approved parameter.
 6. Include decision, requirement, and action sections only when corresponding verified evidence exists. Use a neutral heading when role or authority is unclear.
-7. Put actions in a valid Markdown pipe table. Use an em dash for unknown owner, due, or dependency. Keep rows separate when deliverables, owners, deadlines, or dependencies differ; merge only truly duplicate or subordinate steps with identical attributes.
+7. Put actions in a valid Markdown pipe table. Under the public default profile, use an em dash for unknown owner, due, or dependency (when the operator explicitly opts into another style profile such as `strict_style=True`, follow that profile's rules). Keep rows separate when deliverables, owners, deadlines, or dependencies differ; merge only truly duplicate or subordinate steps with identical attributes.
 8. Do not repeat the same fact across sections merely to fill the template.
 9. Use plain, specific prose without inflated rhetoric, generic AI transitions, or invented policy concepts.
 10. Keep unclear names, values, units, and attribution in run-local evidence artifacts. Omit them from the reader-facing note unless a short qualification is necessary to preserve meaning. Never choose one conflicting value as certain.
+11. **Complete sentences before brevity.** Every bullet and table cell must be readable on its own with a clear subject, action, and object. Never compress points into telegraphic fragments, drop subjects or objects, or invent abbreviated labels just to meet a length target or "sound concise." Control length by merging related points into themes and dropping minor detail, not by breaking sentences. Fluent paraphrasing of verified evidence is expected; do not concatenate fragments of evidence `text` strings.
+12. **No provenance meta-commentary in the note.** Do not put audit or sourcing caveats into the candidate (for example, parenthetical notes about which other segment also said something, or reminders to cross-check wording against a later list). When accounts differ, state each side plainly in declarative sentences. Keep unresolved transcription doubts in run-local `uncertainties`.
+13. **Suggestions stay readable and attributed.** Fold unadopted proposals into the relevant topic with a natural qualification such as "proposed" or "suggested" rather than stacking unrelated shorthand fragments under one label.
 
 ## Configurable frontmatter and destination
 
@@ -35,4 +38,4 @@ The note's destination is outside this prompt. Return candidate content only; do
 - Do not append the transcript or evidence cards.
 - Ensure tables have consistent columns and headings are not duplicated at the same path.
 - The raw template contains instructions and examples and is not itself a valid deliverable.
-- Before delivery, run `validate_markdown` with the selected profile, unique source segments, and metadata, then pass `file_name` with the target filename to recheck the date, meeting name, and filename consistency. After generation, obtain independent semantic review. A clean deterministic result is not semantic approval.
+- Before delivery, run `validate_markdown` with the selected profile, unique source segments, and metadata, then pass `file_name` with the target filename to recheck the date, meeting name, and filename consistency. After generation, obtain independent semantic review and validate the returned report with `validate_independent_review` (pass `expected_source_sha256` to bind the source hash as well). A clean deterministic result is not semantic approval.

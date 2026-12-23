@@ -89,12 +89,19 @@ The public default meeting profile is unchanged: actions render as a pipe table 
 
 `validate_markdown` always masks only line-leading Markdown structural ordinals (ordered-list markers like `1. ` or `12) ` and ATX heading ordinals like `## 1. ` or `### 2) `) before checking unsupported body numbers. Numbers inside sentences or after a heading's ordinal are still verified against `segments` and `metadata`. Structural ordinal masking never exempts an invalid `会议信息` heading name.
 
+In addition, for a well-formed pipe table whose header first cell is `#` or `序号` and is immediately followed by a separator row (`| --- |`), only the leading numeric cell of each data row (excluding 1900–2099 year-like values) is masked as an ordinal. Masking resets at non-table lines and new headers; rows without a valid separator header are not masked.
+
+Number and full-date back-checking draws source values from source segments plus a narrow metadata allowlist: `meeting_name`, `title`, `date`, `source`, pure ISO `YYYY-MM-DD` values inside `date_resolution`, and `confirmed_value` strings under `user_adjudication`. Free-form explanation fields (such as `user_raw` or `unanswered`) and unknown metadata keys never exempt numbers or dates.
+
 Passing `strict_style=True` (or CLI `--strict-style`) enables an additional optional profile gate:
 
 - `prohibited_dash`: body text contains `—` or `–` (frontmatter excluded). Pass `allow_dash=True` (CLI `--allow-dash`) to exempt dashes when an operator's style requires them; note this conflicts with the default em dash table placeholders, so use it only with an explicit operator profile.
 - `prohibited_emoji`: emoji characters in the note.
-- `forbidden_section`: an exact level-2 heading `待确认事项`, including numbered forms such as `## 2. 待确认事项` or `## 2、待确认事项`. Level-3 headings and non-exact titles like `## 待确认事项汇总` do not trigger it.
+- `forbidden_section`: an exact level-2 heading `待确认事项` after NFKC normalization and stripping one leading ordinal prefix (`1.`/`1、`/`1)`/`1．`, Chinese `一、`, or parenthesized `（一）`). Level-3 headings and non-exact titles like `待确认事项汇总` do not trigger it.
+- `section_ordinal_gap`: when level-2 headings use Chinese ordinals (`一、`, `二、`…), the sequence must be consecutive starting from `一` without gaps or duplicates. Unnumbered level-2 headings are not forced to carry ordinals.
 - `excessive_heading_depth`: ATX headings level 4 or deeper (`####` and above) in the body.
+
+`validate_markdown` also reports `invalid_segments` when `segments` is supplied but is not a list.
 
 ## Delivery boundaries
 

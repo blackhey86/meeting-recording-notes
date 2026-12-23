@@ -25,7 +25,6 @@ from .verify_notes import (
 
 
 _MODES = {"interview", "class"}
-_ELLIPSIS_MARK = "\ue000"
 
 
 def _non_empty_str(value):
@@ -33,11 +32,9 @@ def _non_empty_str(value):
 
 
 def _normalize_quote_fragment(value):
-    """Normalize like evidence text but preserve ellipsis run lengths verbatim."""
+    """Use the shared evidence normalizer (preserves ellipsis run lengths)."""
 
-    text = unicodedata.normalize("NFKC", value)
-    text = re.sub(r"\.{2,}", lambda m: _ELLIPSIS_MARK * len(m.group(0)), text)
-    return _normalize_evidence_text(text)
+    return _normalize_evidence_text(value)
 
 
 def _fragment_text_valid(fragment):
@@ -182,6 +179,8 @@ def verify_quote_ledger(
 
     candidate_body_compact = None
     candidate_body_for_scan = ""
+    if candidate_markdown is not None and not isinstance(candidate_markdown, str):
+        add("invalid_candidate_markdown")
     if isinstance(candidate_markdown, str):
         non_code_md = "\n".join(_mask_code_fences(candidate_markdown))
         _, cand_body, _, _, _ = _split_frontmatter(non_code_md)
@@ -317,7 +316,12 @@ def validate_light_review(
     quote_ledger,
     source_text,
 ):
-    """Validate lightweight review report bindings, findings, and pass gates."""
+    """Validate lightweight review report bindings, findings, and pass gates.
+
+    ``forbidden_reviewer_ids`` must be a sequence/collection of strings (list,
+    tuple, set, or frozenset); passing ``None``, a bare string, or non-string
+    elements reports ``invalid_forbidden_reviewer_ids`` and fails closed.
+    """
 
     issues = []
 
@@ -327,6 +331,12 @@ def validate_light_review(
 
     if not isinstance(report, dict):
         return ["invalid_review_report"]
+    if not isinstance(candidate_markdown, str) or not candidate_markdown.strip():
+        add("invalid_candidate_markdown")
+    if not isinstance(source_text, str) or not source_text.strip():
+        add("invalid_source_text")
+    if not isinstance(quote_ledger, dict):
+        add("invalid_ledger_schema")
 
     required_fields = (
         "pass",
@@ -358,7 +368,14 @@ def validate_light_review(
         add("invalid_review_field")
 
     actual_reviewer = report.get("reviewer_id")
-    forbidden = set(forbidden_reviewer_ids or ())
+    if isinstance(forbidden_reviewer_ids, (list, tuple, set, frozenset)) and all(
+        isinstance(x, str) for x in forbidden_reviewer_ids
+    ):
+        forbidden = set(forbidden_reviewer_ids)
+    else:
+        add("invalid_forbidden_reviewer_ids")
+        forbidden = set()
+
     if not _non_empty_str(actual_reviewer):
         add("invalid_reviewer_id")
     else:
@@ -430,7 +447,7 @@ _CJK_DOUBLE_QUOTE_RE = re.compile(r"“([^”]+)”")
 _CJK_CORNER_QUOTE_RE = re.compile(r"「([^」]+)」")
 _GOLDEN_ASCII_LINE_RE = re.compile(r'^\s*[-*]\s*"([^"\n]+)"')
 _HEADING_LINE_RE = re.compile(r"^\s{0,3}(#{1,6})[ \t]+(.+?)\s*$")
-_UNCERTAINTY_RE = re.compile(r"【\s*[?？]\s*】|\[\s*[?？]\s*\]|［\s*[?？]\s*］|待核实|待确认")
+_UNCERTAINTY_RE = re.compile(r"【\s*[?？]\s*】|\[\s*[?？]\s*\]|［\s*[?？]\s*］|待核实|待确认|〔\s*转写存疑\s*〕")
 
 
 def _mask_code_fences(markdown):

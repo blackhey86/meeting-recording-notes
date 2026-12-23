@@ -65,7 +65,7 @@ The three generated files may be overwritten on a later `prepare` run. Other fil
 
 ## Fail-closed rules
 
-Do not continue with a partial or empty work set when input is empty, malformed, unsupported, or mixes valid and damaged records. Subtitle timeline errors, orphan SRT sequence numbers, missing cue text, conflicting duplicate paragraph IDs, invalid timestamps, incomplete supported JSON envelopes, and unexpected JSON numeric constants are errors.
+Do not continue with a partial or empty work set when input is empty, malformed, unsupported, or mixes valid and damaged records. Subtitle timeline errors, orphan SRT sequence numbers, missing cue text, conflicting duplicate paragraph IDs, invalid timestamps, incomplete supported JSON envelopes, and unexpected JSON numeric constants (including non-finite float overflow in CLI JSON files) are errors. UTF-8 BOM prefixes are accepted on SRT and VTT input (and preserved verbatim in `source_text`), while blank lines between subtitle cues may be arbitrarily repeated. Explicit Tencent JSON `more: true` raises `ValueError` because additional pages remain unfetched (when `more` is omitted or `false` in a native `raw_paragraphs` payload, existing single-payload parsing behavior is unchanged). Blank whitespace-only `segment_id` and `chunk_id` values are rejected with `ValueError`.
 
 For `tencent_json`, identical duplicate paragraph IDs may be deduplicated; conflicting duplicates fail. Paragraphs are sorted by start time. Explicit permission-range fields must be arrays: an explicit `null` does not silently erase a denied range. A successful service-style envelope must have `ok=true`, no additional pages, and a complete-transcript marker. These structural checks concern only the supplied JSON; the package does not verify remote account state or recording coverage.
 
@@ -74,6 +74,8 @@ Missing audio segments, unavailable pages, denied ranges, and uncertain source c
 ## Speaker-labelled text
 
 A speaker-labelled transcript cannot mix labelled turns and unlabelled body lines. Fully unlabelled text is split into nonempty paragraphs with an empty speaker. Labels are preserved literally. A single repeated label does not prove a single-person meeting, and labels must not be reassigned from conversational guesses.
+
+For non-dialogue plain text or Markdown (such as lecture notes containing `Definition: …` lines that are not speakers), pass `expect_speaker_labels=False` to `parse_transcript` (keyword-only; Python API for `txt`/`md` without `speaker_heading_levels` only) to force paragraph parsing with empty `speaker` values. Passing `expect_speaker_labels=True` requires every nonempty plain-text line to carry a speaker label; the default `None` preserves legacy auto-detection.
 
 ### Speaker headings in Markdown (`speaker_heading_levels`)
 

@@ -37,8 +37,8 @@ All items require:
 | --- | --- |
 | `id` | Stable, nonempty, unique string within the meeting evidence |
 | `text` | Nonempty, faithful statement supported by the cited quote |
-| `segment_ids` | Nonempty array of direct source IDs |
-| `quote` | Nonempty continuous text located within one cited segment |
+| `segment_ids` | Nonempty array of direct source IDs (takes precedence over any singular `segment_id`) |
+| `quote` | Nonempty continuous verbatim text within one cited segment, or several verbatim fragments joined by one `…` located in source order within declared `segment_ids` |
 | `evidence_status` | `pending` from extraction; retained items become `verified` programmatically |
 
 Additional fields:
@@ -84,7 +84,9 @@ sanitized = result["notes"]
 anomalies = result["anomalies"]
 ```
 
-The verifier checks category containers, item schema, source IDs, single-segment quotes, numbers in item text against cited evidence, explicit states, decision supersession, and action owner/due/dependency support. Unsupported action fields are cleared with anomalies; unsupported items are removed. Every anomaly has a stable content-hash `anomaly_id`.
+The verifier checks category containers, item schema, source IDs, quote location, numbers in item text against evidence, explicit states, decision supersession, and action owner/due/dependency support. A `quote` can be a single continuous passage or several verbatim fragments joined by one `…` (fragments must be non-empty with alphanumeric content, located in declared `segment_ids` in source order without overlap, and separated in the same segment by at least one retained character; internal `……` run length is verified verbatim). **Numbers in `text` and action `owner`/`due`/`dependency` are verified only against segments that actually contain matched quote fragments**—unmatched extra `segment_ids` grant no exemption. Unsupported action fields are cleared with anomalies; unsupported items are removed; non-dict or non-string status fields and unknown top-level categories produce schema anomalies rather than exceptions. Every anomaly has a stable content-hash `anomaly_id`.
+
+`validate_independent_review(...)` also enforces reviewer ID independence: `forbidden_reviewer_ids` must be a list, tuple, set, or frozenset of strings (a bare string such as a reviewer name is rejected with `invalid_forbidden_reviewer_ids` and fails closed), and unhashable `disposition` or ID values produce issues rather than `TypeError`. Passing `expected_source_sha256=<source_sha256>` binds the review report to both the candidate hash and the source hash (`report["source_sha256"]`).
 
 Pass deduplicated source segments, not concatenated overlapping chunk views. Duplicate source IDs are invalid input to verification.
 

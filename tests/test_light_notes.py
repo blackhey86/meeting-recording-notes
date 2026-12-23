@@ -711,11 +711,11 @@ class LightPathAndNoOverwriteTests(unittest.TestCase):
     def test_create_light_run_dir_default_and_explicit_run_id(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
-            path = create_light_run_dir(base, "interview", "2026-12-23", "虚构星舟访谈")
+            path = create_light_run_dir(base, "interview", "2026-03-18", "虚构星舟访谈")
             self.assertIsInstance(path, pathlib.Path)
             self.assertTrue(path.is_dir())
             self.assertEqual(path.parent, base / "interview")
-            self.assertRegex(path.name, r"^2026-12-23-虚构星舟访谈-[0-9a-f]{8}$")
+            self.assertRegex(path.name, r"^2026-03-18-虚构星舟访谈-[0-9a-f]{8}$")
 
             path2 = create_light_run_dir(
                 str(base), "class", "2026-02-28", "我的 课堂", run_id="Run_01-a"
@@ -726,30 +726,30 @@ class LightPathAndNoOverwriteTests(unittest.TestCase):
     def test_create_light_run_dir_never_overwrites_existing(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = create_light_run_dir(
-                tmp, "interview", "2026-12-23", "访谈", run_id="fixed1"
+                tmp, "interview", "2026-03-18", "访谈", run_id="fixed1"
             )
             sentinel = first / "keep.txt"
             sentinel.write_text("原始内容", encoding="utf-8")
             with self.assertRaises(FileExistsError):
                 create_light_run_dir(
-                    tmp, "interview", "2026-12-23", "访谈", run_id="fixed1"
+                    tmp, "interview", "2026-03-18", "访谈", run_id="fixed1"
                 )
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "原始内容")
 
     def test_short_name_sanitization_and_traversal_safety(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = create_light_run_dir(
-                tmp, "class", "2026-12-23", "虚/构:名*?", run_id="r1"
+                tmp, "class", "2026-03-18", "虚/构:名*?", run_id="r1"
             )
-            self.assertEqual(path.name, "2026-12-23-虚_构_名__-r1")
+            self.assertEqual(path.name, "2026-03-18-虚_构_名__-r1")
 
             trailing = create_light_run_dir(
-                tmp, "class", "2026-12-23", "访谈标题...  ", run_id="r2"
+                tmp, "class", "2026-03-18", "访谈标题...  ", run_id="r2"
             )
-            self.assertEqual(trailing.name, "2026-12-23-访谈标题___-r2")
+            self.assertEqual(trailing.name, "2026-03-18-访谈标题___-r2")
 
             tricky = create_light_run_dir(
-                tmp, "class", "2026-12-23", "../..", run_id="r3"
+                tmp, "class", "2026-03-18", "../..", run_id="r3"
             )
             self.assertEqual(tricky.parent, pathlib.Path(tmp) / "class")
 
@@ -760,7 +760,7 @@ class LightPathAndNoOverwriteTests(unittest.TestCase):
                 with self.subTest(name=name):
                     with self.assertRaises(ValueError):
                         create_light_run_dir(
-                            tmp, "interview", "2026-12-23", name, run_id="r1"
+                            tmp, "interview", "2026-03-18", name, run_id="r1"
                         )
 
     def test_invalid_date_mode_and_run_id_rejected(self):
@@ -783,13 +783,13 @@ class LightPathAndNoOverwriteTests(unittest.TestCase):
                 with self.subTest(mode=bad_mode):
                     with self.assertRaises(ValueError):
                         create_light_run_dir(
-                            tmp, bad_mode, "2026-12-23", "标题", run_id="r1"
+                            tmp, bad_mode, "2026-03-18", "标题", run_id="r1"
                         )
             for bad_run in ("", "a" * 33, "含 空格", "../x", "中文", 123):
                 with self.subTest(run_id=bad_run):
                     with self.assertRaises(ValueError):
                         create_light_run_dir(
-                            tmp, "interview", "2026-12-23", "标题", run_id=bad_run
+                            tmp, "interview", "2026-03-18", "标题", run_id=bad_run
                         )
 
     def test_write_text_no_overwrite_creates_parents_and_exclusively_writes(self):

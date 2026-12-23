@@ -17,12 +17,12 @@ Compare against the source even when programmatic checks passed:
 
 1. **Quote semantics:** Does each quote support the entire item, including actor, action, number, unit, timing, conditions, negation, and attribution? Flag scope expansion and borrowed context.
 2. **State classification:** Are proposals, hypotheses, examples, or questions mislabeled as decisions or deployments? Are adoption and supersession relationships correct?
-3. **Requirement attribution:** Is each requirement explicit and correctly attributed? Do not infer leadership or authority from speaker order or labels.
+3. **Requirement attribution and role labels:** Is each requirement explicit and correctly attributed? Do not infer leadership or authority from speaker order or labels. When raw speaker labels collapse to one name across a multi-party discussion, functional role labels (such as facilitator or team side) may be used in prose without changing raw segment labels, but do not attach unconfirmed surnames or titles to functional roles.
 4. **Action attribution:** Does each action really exist, and are owner, due, and dependency explicit? Unknown values must remain empty in evidence and appear as an em dash in the note.
 5. **Qualifications:** Are numbers, dates, identifiers, scope, prerequisites, exceptions, uncertain language, and minority positions retained accurately?
 6. **Coverage and correction:** Are substantive topics, actors, values, and disagreements omitted? Does the candidate use current rather than superseded decisions? Review every segment; do not equate zero anomalies with complete extraction.
 7. **Candidate consistency:** Can every substantive candidate statement be traced to sanitized verified evidence or approved metadata? Flag restored deletions, new facts, and contradictions.
-8. **Reference and style:** Compare only structure, density, and style. Flag copied reference facts, inflated rhetoric, vague slogans, and formulaic transitions.
+8. **Reference and style:** Compare only structure, density, and style. Flag copied reference facts (including numbers, dates, or totals that do not exist in the source transcript), inflated rhetoric, vague slogans, and formulaic transitions. **Readability check (blocking):** flag telegraphic fragments that omit needed subjects or objects, invented shorthand labels, and provenance/audit parentheticals inside the note. In `fix`, propose a fluent, complete replacement sentence—never ask for provenance parentheses or sentence-trimming. Fluent paraphrasing faithful to verified evidence is valid and must not be rejected for differing from `item.text` word-for-word.
 9. **Completeness and form:** Are all manifest chunks successful and all failures or denied ranges disclosed? Is the note dynamically organized and free of internal IDs, quotes, placeholders, process residue, and broken cross-references?
 10. **Anomaly history:** Does every historical anomaly have a supported disposition? A clean latest run does not erase history.
 
@@ -41,6 +41,7 @@ A short meeting may be reviewed in one pass; a long meeting may use chunk review
   "pass": false,
   "reviewer_id": "assigned-independent-reviewer-id",
   "candidate_sha256": "actual-sha256-of-current-candidate-utf8",
+  "source_sha256": "actual-sha256-of-source-text-utf8",
   "findings": [
     {
       "severity": "blocking",
@@ -71,7 +72,7 @@ A short meeting may be reviewed in one pass; a long meeting may use chunk review
 }
 ```
 
-Compute `candidate_sha256` from the current candidate. Any candidate edit invalidates the report and requires renewed review, including chunk confirmations bound to the new hash.
+Compute `candidate_sha256` from the current candidate. Any candidate edit invalidates the report and requires renewed review, including chunk confirmations bound to the new hash. `source_sha256` is recommended so callers can pass `expected_source_sha256=source_sha256` to `validate_independent_review`; when `expected_source_sha256` is supplied (non-`None`), it must be a nonempty string equal to `report["source_sha256"]`, otherwise the gate reports `expected_source_sha256`/`source_hash_mismatch` issues. Omitting `expected_source_sha256` keeps backward-compatible candidate-only hash validation.
 
 `anomaly_dispositions` must cover exactly the historical anomaly IDs. Allowed values are `resolved`, `rejected`, and `accepted_deletion`; every entry needs a substantive reason.
 
