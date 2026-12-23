@@ -78,7 +78,7 @@ meeting-notes validate-markdown run/candidate.md --strict-style
 meeting-notes validate-markdown run/candidate.md --strict-style --allow-dash
 ```
 
-`--strict-style` 检查正文破折号（`—`/`–`，可用 `--allow-dash` 豁免）、emoji、精确的二级“待确认事项”章节以及四级及以上标题。数字反查只遮蔽行首列表序号和标题序号，不影响正文数字检查。
+`--strict-style` 检查正文破折号（`—`/`–`，可用 `--allow-dash` 豁免）、emoji、转写存疑占位标记（`transcript_doubt_marker`：`转写名称待确认`/`转写名称待核实`）、精确的二级“待确认事项”章节以及四级及以上标题。数字反查只遮蔽行首列表序号和标题序号，不影响正文数字检查。
 
 ### 校验独立复审报告
 
@@ -147,6 +147,13 @@ python3 -m py_compile src/meeting_recording_notes/*.py
 ```
 
 安装后可直接运行 `python -m unittest discover -s tests -v`，无需再设置导入路径。测试和 fixtures 只使用虚构材料。
+
+## 1.3.0 更新说明
+
+- 按会议形态组织正文与观点聚合：研讨/课题类按课题方向或核心观点聚合模块（痛点、对应思路与条件在同一处一次讲完，不再拆成“需求一节、方案一节”重复展开）；多部门汇报例会按业务议题/工作流聚合而非按发言单位流水账（roll-call）排列；推进/协调类重点写透分歧与处理、方案与判据、影响。
+- 观点先行起段与建议归并：每段首句先给归纳判断，同方向多条建议归并为方向观点加精炼支撑（不把个人提议包装成共识），同一观点全篇只讲一次，篇幅按信息密度决定、不设字数下限（minimum word count）。
+- 去多重叠甲但保留或然语气：保留“可能/拟/建议”（may/possible/proposed）等限定词，去掉“有发言称”等溯源标签、重复的“尚未拍板/未形成定论”尾巴和“（仅代表个人意见）”式括号自我声明。复审规则明确：已归并建议省略细碎举例不算遗漏、不得逼写稿人加回标签叠甲，跨节重复、人头流水账与多重叠甲判为阻断项。
+- 角色标签与可选严格门禁：当原始 speaker 标签坍缩为同一标签时，`unit_or_speaker` 与 `text` 归属可使用不带未确认姓氏的职能角色标签（原始 speaker 字段仍忠实保留）；可选 `strict_style=True` 新增正文转写存疑占位标记拦截 `transcript_doubt_marker`。公开默认 profile（`strict_style=False`、行动项 em dash 缺失值、标签与来源可配置）保持不变。
 
 ## 1.2.0 更新说明
 

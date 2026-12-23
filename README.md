@@ -78,7 +78,7 @@ meeting-notes validate-markdown run/candidate.md --strict-style
 meeting-notes validate-markdown run/candidate.md --strict-style --allow-dash
 ```
 
-`--strict-style` checks body dashes (`—`/`–`, waived by `--allow-dash`), emoji, an exact level-2 `待确认事项` section, and headings level 4 or deeper. Number back-checking masks only line-leading list and heading ordinals, so ordinary list numbering is not flagged as an unsupported number.
+`--strict-style` checks body dashes (`—`/`–`, waived by `--allow-dash`), emoji, transcription-doubt placeholder markers (`transcript_doubt_marker` for `转写名称待确认`/`转写名称待核实`), an exact level-2 `待确认事项` section, and headings level 4 or deeper. Number back-checking masks only line-leading list and heading ordinals, so ordinary list numbering is not flagged as an unsupported number.
 
 ### Validate an independent review
 
@@ -147,6 +147,13 @@ python3 -m py_compile src/meeting_recording_notes/*.py
 ```
 
 After installation, `python -m unittest discover -s tests -v` runs the same suite without the import-path prefix. Tests and fixtures use fictional material only.
+
+## What is new in 1.3.0
+
+- Content-shaped organization and viewpoint aggregation: discussion/research notes organize by topic direction or viewpoint (pain point, approach, and conditions covered together once rather than repeated across separate needs and solutions sections); multi-report meetings aggregate by business topic or workstream rather than speaker/unit roll-call; rollout notes keep depth on disagreements, plan/criteria, and impact.
+- Viewpoint-first paragraphs and consolidated proposals: open paragraphs with the synthesized judgment, merge same-direction proposals into clean direction statements without turning proposals into consensus, state each point once, and set length by information density with no minimum word-count quota.
+- Clean tone without stacked hedges: preserve epistemic qualifiers (may/possible/proposed/可能/拟) while dropping provenance labels, repetitive status tails, and parenthetical self-disclaimers such as "（仅代表个人意见）". Review prompts must not treat merged proposal examples as omissions or ask writers to add hedging labels back, and flag cross-section repetition and speaker roll-calls as blocking.
+- Role labels and opt-in strict gate: `unit_or_speaker` and `text` may use functional role labels when raw speaker labels collapse to one shared label (raw speaker fields stay literal, no unconfirmed surnames); opt-in `strict_style=True` also flags `transcript_doubt_marker` for transcription-doubt placeholders in body text. The public default profile (`strict_style=False`, em dash action placeholders, configurable tags/sources) is unchanged.
 
 ## What is new in 1.2.0
 

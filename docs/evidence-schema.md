@@ -19,7 +19,7 @@ Use the packaged `resources/prompts/evidence-extraction.md` prompt for every chu
 }
 ```
 
-`chunk_id`, `topic`, `unit_or_speaker`, and all seven category arrays are required. Use empty strings for unknown topic or unit/speaker. Do not infer them.
+`chunk_id`, `topic`, `unit_or_speaker`, and all seven category arrays are required. Use empty strings for unknown topic or unit/speaker. Fill `unit_or_speaker` with the explicit unit or speaker when stated; when raw speaker labels are missing, identical across multiple speakers (such as a shared device label), or inconsistent with the dialogue, you may use a concise functional role label in `unit_or_speaker` and `text` attribution (such as `facilitator` or `operations side`, without unconfirmed surnames). Never fabricate the raw speaker identity or an action owner from role labels alone.
 
 Validate each card before marking its chunk successful:
 

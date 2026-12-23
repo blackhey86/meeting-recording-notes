@@ -19,7 +19,7 @@ The first segment may be overlap from the previous chunk. Use it for context, bu
 {
   "chunk_id": "chunk-0001",
   "topic": "Actual topic or empty string",
-  "unit_or_speaker": "Explicit unit or speaker, otherwise empty string",
+  "unit_or_speaker": "Explicit unit or speaker, or a functional role label when speaker labels collapse, otherwise empty string",
   "facts": [],
   "decisions": [],
   "proposals": [],
@@ -65,7 +65,7 @@ All seven arrays are required even when empty. A complete card with empty arrays
 ## Rules
 
 1. **Support the whole item.** By default use continuous verbatim text inside one cited segment. When summarizing a dispersed point, you may join several verbatim fragments with a **single `…`** (one ellipsis character): each fragment must be nonempty (containing letters or digits), appear inside one declared `segment_ids` segment, and be located in source order without overlap (adjacent fragments in the same segment must be separated by at least one non-punctuation character after normalization). Use `…` only at join boundaries; internal `……` runs must keep their exact original length. Do not paraphrase inside `quote`. Numbers in `text` and action `owner`/`due`/`dependency` are verified **only against the segments actually matched by the quote**—adding unrelated `segment_ids` cannot lend numbers or names. Every other actor, action, condition, negation, and attribution must also be supported. Narrow or split the item if support is partial.
-2. **Do not infer unknowns.** Preserve speaker labels literally. Do not infer identity, seniority, owner, deadline, dependency, or organization from turn order, titles, or common sense.
+2. **Preserve raw speaker fields; use role labels in attribution when speaker labels collapse.** Keep raw speaker labels literal in `speaker` and never fabricate `owner`, `due`, `dependency`, identity, or seniority from turn order, titles, or common sense. However, for `unit_or_speaker` and for attribution wording inside `text`, when raw speaker labels are missing, identical across clearly different speakers (for example a shared device or recorder label), or inconsistent with the dialogue, you may write a concise functional role label (such as `facilitator`, `operations side`, or `vendor side`) supported by the dialogue—without attaching unconfirmed surnames or personal titles. User-confirmed role mappings supplied in metadata take precedence.
 3. **Separate proposals from decisions.** Suggestions, options, hypotheses, examples, and questions are not approvals. Use `decisions` only for explicit agreement, approval, or later adoption.
 4. **Separate requirements from actions.** Use `leadership_requirements` only for explicitly attributed requirements or constraints. Use `actions` for explicit future commitments or assignments; completed work, current capabilities, routine duties, and general status belong in `facts`.
 5. **Preserve qualifications.** Keep numbers, dates, units, document identifiers, scope, prerequisites, exceptions, negation, uncertainty, disagreement, and example status. Do not turn “proposed,” “approximately,” or “if” into settled fact.

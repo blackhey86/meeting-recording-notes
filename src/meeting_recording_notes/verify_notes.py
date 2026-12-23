@@ -1444,6 +1444,8 @@ def validate_markdown(
     if strict_style:
         if not allow_dash and ("—" in body or "–" in body):
             add("prohibited_dash")
+        if any(marker in body for marker in ("转写名称待确认", "转写名称待核实")):
+            add("transcript_doubt_marker")
         if _EMOJI_RE.search(markdown):
             add("prohibited_emoji")
         cn_sequence = []

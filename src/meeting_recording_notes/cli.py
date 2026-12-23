@@ -186,7 +186,7 @@ def _build_parser():
     markdown.add_argument(
         "--strict-style",
         action="store_true",
-        help="enable opt-in style checks (off by default): dashes, emoji, 待确认事项 H2, deep headings",
+        help="enable opt-in style checks (off by default): dashes, emoji, transcript doubt markers, 待确认事项 H2, deep headings",
     )
     markdown.add_argument(
         "--allow-dash",

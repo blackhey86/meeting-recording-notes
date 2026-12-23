@@ -58,7 +58,7 @@ The deterministic gate reports `duplicate_frontmatter_field` for repeated frontm
 ## Dynamic body
 
 1. Start with a single level-1 meeting-name heading, the single `会议信息` section containing the `议题` line, and a concise evidence-supported overview.
-2. Organize sections by actual topics, presenters, or workstreams. Add, rename, merge, or remove sections as needed.
+2. Organize sections by the meeting's content shape: aggregate discussion or research meetings by topic direction or viewpoint (covering problem, approach, and conditions once per direction rather than separate needs and solutions sections), multi-report meetings by business topic or workstream rather than a speaker or unit roll-call, and rollout or coordination meetings around disagreements, plan and criteria, and impact. Open paragraphs with a synthesized viewpoint, consolidate same-direction proposals without promoting them to consensus, state each point once, and let information density set length (no minimum word count). Add, rename, merge, or remove sections as needed.
 3. Include decisions, requirements, and actions only when corresponding verified evidence exists. Use neutral requirement headings when authority or role is unclear.
 4. Preserve material facts, numbers, dates, disagreements, conditions, negation, and later corrections without reproducing the transcript.
 5. Use valid Markdown pipe tables with consistent columns. Display an em dash for unknown action owner, due date, or dependency; never guess.
@@ -91,12 +91,13 @@ The public default meeting profile is unchanged: actions render as a pipe table 
 
 In addition, for a well-formed pipe table whose header first cell is `#` or `序号` and is immediately followed by a separator row (`| --- |`), only the leading numeric cell of each data row (excluding 1900–2099 year-like values) is masked as an ordinal. Masking resets at non-table lines and new headers; rows without a valid separator header are not masked.
 
-Number and full-date back-checking draws source values from source segments plus a narrow metadata allowlist: `meeting_name`, `title`, `date`, `source`, pure ISO `YYYY-MM-DD` values inside `date_resolution`, and `confirmed_value` strings under `user_adjudication`. Free-form explanation fields (such as `user_raw` or `unanswered`) and unknown metadata keys never exempt numbers or dates.
+Number and full-date back-checking draws source values from source segments plus a narrow metadata allowlist: `meeting_name`, `title`, `date`, `source`, pure ISO `YYYY-MM-DD` values inside `date_resolution`, and `confirmed_value` strings or lists of strings found anywhere under `user_adjudication` (including nested `user_confirmed_items` list entries). Free-form explanation fields (such as `user_raw` or `unanswered`) and unknown metadata keys never exempt numbers or dates.
 
 Passing `strict_style=True` (or CLI `--strict-style`) enables an additional optional profile gate:
 
 - `prohibited_dash`: body text contains `—` or `–` (frontmatter excluded). Pass `allow_dash=True` (CLI `--allow-dash`) to exempt dashes when an operator's style requires them; note this conflicts with the default em dash table placeholders, so use it only with an explicit operator profile.
 - `prohibited_emoji`: emoji characters in the note.
+- `transcript_doubt_marker`: body text contains transcription-doubt placeholder markers (`转写名称待确认` or `转写名称待核实`). Keep unresolved transcription doubts in run-local process artifacts rather than patching them into the note.
 - `forbidden_section`: an exact level-2 heading `待确认事项` after NFKC normalization and stripping one leading ordinal prefix (`1.`/`1、`/`1)`/`1．`, Chinese `一、`, or parenthesized `（一）`). Level-3 headings and non-exact titles like `待确认事项汇总` do not trigger it.
 - `section_ordinal_gap`: when level-2 headings use Chinese ordinals (`一、`, `二、`…), the sequence must be consecutive starting from `一` without gaps or duplicates. Unnumbered level-2 headings are not forced to carry ordinals.
 - `excessive_heading_depth`: ATX headings level 4 or deeper (`####` and above) in the body.

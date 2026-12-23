@@ -18,7 +18,7 @@ import meeting_recording_notes
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_SRC = PROJECT_ROOT / "src" / "meeting_recording_notes"
-EXPECTED_VERSION = "1.2.0"
+EXPECTED_VERSION = "1.3.0"
 FORBIDDEN_PRIVATE_PATTERNS = (
     re.compile(r"/Use" r"rs/[^/\s'\"]+/"),
     re.compile(r"\.he" r"rmes[/\\]"),
