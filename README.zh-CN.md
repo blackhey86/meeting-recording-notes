@@ -14,6 +14,7 @@
 - 可选访谈（`interview`）与课堂（`class`，支持 `transcript` 或 `provided_notes`）模式，提供程序化引语账本、Markdown 与复审门禁（`verify_quote_ledger`、`validate_light_markdown`、`validate_light_review`）。
 - 严格的终稿命名与 frontmatter 门禁：frontmatter 仅允许规定键、拒绝重复键/残缺行/未知键，校验 frontmatter、一级标题、会议信息中的议题与文件名四处会议名称一致，并检查控制字符和文件系统安全文件名。
 - 通用提示词和可编辑的笔记模板。
+- 提示词内置 information-usability（信息可用性）写作规则（每句有完整意思、剔除碎片口径且防止误删实质内容）与待办“三问”收录标准（明确布置、可检验交付、责任方可认定）。
 - 本地 CLI 与 Python API；核心运行时不依赖任何第三方包。
 
 不包含：录制获取、ASR、LLM 推理、浏览器自动化、Office 文档提取、笔记库写入、凭证或登录态。这些能力由使用方按需接入外部适配器，详见 [docs/adapters.md](docs/adapters.md)。

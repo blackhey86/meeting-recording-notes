@@ -1,7 +1,7 @@
 ---
 name: meeting-recording-notes
 description: "Use when turning complete meeting, interview, or class transcripts (or provided class notes) into source-grounded notes with deterministic checks and independent review."
-version: 1.3.0
+version: 1.4.0
 ---
 
 # Meeting Recording Notes
@@ -123,7 +123,7 @@ Use unique normalized source segments. Synthesis may consume only returned sanit
 
 Provide the synthesis prompt, template, explicit metadata, and sanitized verified evidence only. Use the requested language and dynamic sections. Do not expose internal IDs, quotes, QA, or uncertain process details in the note.
 
-Match body organization to the meeting's content shape: group discussion or research meetings by `topic direction` or `viewpoint` with problem, approach, and conditions covered once per direction (never split one theme into separate needs and solutions sections); group multi-report meetings by business topic or workstream rather than a department, region, or speaker `roll-call`; and give rollout or coordination notes depth on disagreements, plan and criteria, and impact. Write viewpoint-first paragraphs (open with the synthesized judgment, consolidate same-direction proposals without turning them into consensus, never start three or more consecutive paragraphs with speaker reporting verbs) and do not repeat the overview verbatim. Preserve epistemic qualifiers (`may`/`possible`/`proposed` or `可能`/`拟`) while dropping provenance labels, repetitive status tails, and parenthetical self-disclaimers so sentences do not carry stacked hedges; length follows density with no minimum word count.
+Match body organization to the meeting's content shape: group discussion or research meetings by `topic direction` or `viewpoint` with problem, approach, and conditions covered once per direction (never split one theme into separate needs and solutions sections); group multi-report meetings by business topic or workstream rather than a department, region, or speaker `roll-call`; and give rollout or coordination notes depth on disagreements, plan and criteria, and impact. Write viewpoint-first paragraphs (open with the synthesized judgment, consolidate same-direction proposals without turning them into consensus, never start three or more consecutive paragraphs with speaker reporting verbs) and do not repeat the overview verbatim. Preserve epistemic qualifiers (`may`/`possible`/`proposed` or `可能`/`拟`) while dropping provenance labels, repetitive status tails, and parenthetical self-disclaimers so sentences do not carry stacked hedges; length follows density with no minimum word count. Apply the information-usability threshold (complete, usable meaning in every sentence; remove figure-swing/unit-less/procedural debris while keeping main points, substantive disagreements, decisive conflicts, meaningful open questions, requirements, and decisions) and the three-question action intake (explicitly assigned, verifiable deliverable, identifiable responsible side; procedural errands and verbal pledges stay out).
 
 The public default meeting action profile is unchanged: pipe table with an em dash (`—`) for unknown owner, due, or dependency, and `strict_style=False` by default. An operator may opt into `strict_style=True` and optionally `allow_dash=True` when their profile forbids dashes (see section 5).
 

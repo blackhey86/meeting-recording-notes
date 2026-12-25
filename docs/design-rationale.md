@@ -35,6 +35,12 @@ Public version 1.3.0 adds generalizable synthesis, review, and attribution rules
 
 Public version 1.1.0 syncs the generalizable capability batch: Markdown speaker-heading parsing (`speaker_heading_levels`), structural list/heading ordinal masking plus opt-in `strict_style`/`allow_dash` Markdown checks (with `strict_style=False` by default), and the programmatic lightweight interview/class workflow (`verify_quote_ledger`, `validate_light_markdown`, `validate_light_review`, `create_light_run_dir`, `write_text_no_overwrite`, English mode guides, and the light-review prompt). The meeting default profile remains pipe action tables with em dash unknown placeholders.
 
+## Version 1.4.0 capability batch
+
+- **Information-usability threshold (body and action list):** every sentence must give the reader a complete, usable meaning. Unconverged figure swings, unit-less number listings, minor procedural discrepancies (such as push counts), unresolvable fragments, leftover mistranscribed words, and isolated context-free sentences stay in run-local evidence instead of the note. Paragraphs keep their main point and drop only the debris. Substantive disagreements, decisive value or date conflicts, complete meaningful open questions, explicit requirements, decisions, and risk premises are protected from over-deletion.
+- **Three-question action intake:** a row requires an explicit assignment, a verifiable deliverable, and an identifiable responsible side. Procedural errands, verbal pledges or slogans, discussed practices, and conditional follow-up steps stay out; quantity targets live inside their parent task row. The keep/delete criterion is whether a task was explicitly assigned, not its size, so formally assigned small or off-agenda tasks are still listed.
+- Review guidance checks both directions: no-information debris in the note or action list is blocking, demanding its restoration is forbidden, and wrongly deleted substance remains missing/blocking. Public defaults (five-key generic frontmatter, em dash missing action fields, `strict_style=False`, configurable tag/source vocabularies) are unchanged; all examples use fictional data.
+
 ## Generic and private by default
 
 The runtime uses only the Python standard library and performs no network calls. No credentials, login sessions, recording identifiers, fixed note-vault layout, or local model configuration are bundled. External systems are optional adapters with explicit operator authorization.

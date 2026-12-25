@@ -14,6 +14,7 @@ Included:
 - Optional interview (`interview`) and class (`class`, with `transcript` or `provided_notes` input) modes using programmatic quote-ledger, Markdown, and review-report gates (`verify_quote_ledger`, `validate_light_markdown`, `validate_light_review`).
 - Strict final-note naming and frontmatter gates: allowed-key-only frontmatter, duplicate/malformed key rejection, meeting-name consistency across frontmatter, heading, meeting-information agenda, and filename, plus control-character and filesystem-safe filename checks.
 - Generic prompts and an editable note template.
+- information-usability writing guidance (complete-meaning sentences, debris removal with over-deletion guardrails) and three-question action-item intake in the packaged prompts.
 - Local CLI and Python API with no runtime dependencies outside the Python standard library.
 
 Not included: recording acquisition, ASR, LLM inference, browser automation, office-document extraction, note-vault writes, credentials, or login sessions. Those are optional operator-managed adapters; see [docs/adapters.md](docs/adapters.md).
